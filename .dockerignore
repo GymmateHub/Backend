@@ -56,3 +56,8 @@ docs/
 
 # GitHub workflows (not needed in container)
 .github/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example

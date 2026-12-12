@@ -1,7 +1,7 @@
 package com.gymmate.identity.internal.infrastructure.web;
 
 import com.gymmate.shared.dto.ApiResponse;
-import com.gymmate.identity.internal.application.JwtService;
+import com.gymmate.shared.security.CurrentUser;
 import com.gymmate.identity.internal.application.dto.InviteRequest;
 import com.gymmate.identity.internal.application.dto.InviteResponse;
 import com.gymmate.identity.internal.application.InviteService;
@@ -24,7 +24,6 @@ import java.util.UUID;
 public class InviteController {
 
     private final InviteService inviteService;
-    private final JwtService jwtService;
 
     @PostMapping
 
@@ -32,10 +31,9 @@ public class InviteController {
     @Operation(summary = "Create invite", description = "Invite a new user (Trainer or Staff)")
     public ResponseEntity<ApiResponse<InviteResponse>> createInvite(
             @PathVariable UUID gymId,
-            @Valid @RequestBody InviteRequest request,
-            @RequestHeader("Authorization") String authHeader) {
+            @Valid @RequestBody InviteRequest request) {
 
-        UUID userId = jwtService.extractUserId(authHeader.substring(7));
+        UUID userId = CurrentUser.requireUserId();
         InviteResponse response = inviteService.createInvite(gymId, request, userId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(response, "Invite sent successfully"));
@@ -57,11 +55,10 @@ public class InviteController {
     @Operation(summary = "Resend invite", description = "Resend an expired or pending invite")
     public ResponseEntity<ApiResponse<InviteResponse>> resendInvite(
             @PathVariable UUID gymId,
-            @PathVariable UUID inviteId,
-            @RequestHeader("Authorization") String authHeader) {
+            @PathVariable UUID inviteId) {
 
-        UUID userId = jwtService.extractUserId(authHeader.substring(7));
-        InviteResponse response = inviteService.resendInvite(inviteId, userId);
+        UUID userId = CurrentUser.requireUserId();
+        InviteResponse response = inviteService.resendInvite(gymId, inviteId, userId);
         return ResponseEntity.ok(ApiResponse.success(response, "Invite resent successfully"));
     }
 
@@ -72,7 +69,7 @@ public class InviteController {
     public ResponseEntity<ApiResponse<Void>> revokeInvite(
             @PathVariable UUID gymId,
             @PathVariable UUID inviteId) {
-        inviteService.revokeInvite(inviteId);
+        inviteService.revokeInvite(gymId, inviteId);
         return ResponseEntity.ok(ApiResponse.success(null, "Invite revoked successfully"));
     }
 }

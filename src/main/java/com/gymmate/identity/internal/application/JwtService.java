@@ -78,13 +78,39 @@ public class JwtService {
      * Validate token structure, expiration, and blacklist status.
      */
     public boolean validateToken(String token) {
+        return validateTokenOfType(token, null);
+    }
+
+    /**
+     * Validate that {@code token} is a non-blacklisted, unexpired access token.
+     */
+    public boolean validateAccessToken(String token) {
+        return validateTokenOfType(token, TOKEN_TYPE_ACCESS);
+    }
+
+    /**
+     * Validate that {@code token} is a non-blacklisted, unexpired refresh token.
+     */
+    public boolean validateRefreshToken(String token) {
+        return validateTokenOfType(token, TOKEN_TYPE_REFRESH);
+    }
+
+    private boolean validateTokenOfType(String token, String expectedType) {
         try {
             if (isTokenBlacklisted(token)) {
                 log.warn("Token is blacklisted");
                 return false;
             }
-            extractAllClaims(token);
-            return !isTokenExpired(token);
+            Claims claims = extractAllClaims(token);
+            if (expectedType != null) {
+                String actualType = claims.get(CLAIM_TOKEN_TYPE, String.class);
+                if (!expectedType.equals(actualType)) {
+                    log.warn("Token type mismatch: expected {} but got {}", expectedType, actualType);
+                    return false;
+                }
+            }
+            Date exp = claims.getExpiration();
+            return exp != null && !exp.before(new Date());
         } catch (Exception e) {
             log.error("Token validation failed: {}", e.getMessage());
             return false;
@@ -145,6 +171,10 @@ public class JwtService {
 
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
+    }
+
+    public Date extractIssuedAt(String token) {
+        return extractClaim(token, Claims::getIssuedAt);
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {

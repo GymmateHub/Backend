@@ -42,7 +42,8 @@ class SesWebhookServiceTest {
                 objectMapper,
                 signatureVerifier,
                 processedMessageRepository,
-                suppressionService);
+                suppressionService,
+                "arn:aws:sns:us-east-2:123456789012:gymmatehub-ses-events");
     }
 
     @Nested
@@ -174,7 +175,29 @@ class SesWebhookServiceTest {
                 }
                 """;
 
+            when(signatureVerifier.verifySignature(any())).thenReturn(true);
             when(processedMessageRepository.existsByMessageId("sns-already-seen")).thenReturn(true);
+
+            webhookService.processSnsPayload(snsPayload);
+
+            verifyNoInteractions(suppressionService);
+            verify(processedMessageRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should reject SNS notification from untrusted TopicArn")
+        void shouldRejectUntrustedTopicArn() {
+            String snsPayload = """
+                {
+                    "Type": "Notification",
+                    "MessageId": "sns-untrusted-topic",
+                    "TopicArn": "arn:aws:sns:us-east-1:999999999999:attacker-topic",
+                    "Message": "{}",
+                    "SignatureVersion": "2",
+                    "Signature": "mock",
+                    "SigningCertURL": "https://sns.us-east-1.amazonaws.com/cert.pem"
+                }
+                """;
 
             webhookService.processSnsPayload(snsPayload);
 

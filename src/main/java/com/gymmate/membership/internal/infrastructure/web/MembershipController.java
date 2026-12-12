@@ -37,31 +37,30 @@ public class MembershipController {
 
   @PostMapping("/subscribe")
 
-  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service') and @membershipAccess.canManageMember(#request.memberId()) and @membershipAccess.canAccessGym(#gymId)")
   @Operation(summary = "Subscribe member", description = "Subscribe a member to a membership plan")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> subscribeMember(
-    @RequestParam UUID gymId,
-    @Valid @RequestBody SubscribeMemberRequest request) {
+      @RequestParam UUID gymId,
+      @Valid @RequestBody SubscribeMemberRequest request) {
 
     log.info("Subscribing member {} to plan {}", request.memberId(), request.planId());
 
     LocalDate startDate = request.startDate() != null ? request.startDate() : LocalDate.now();
 
     MemberMembership membership = membershipService.subscribeMember(
-      gymId,
-      request.memberId(),
-      request.planId(),
-      startDate
-    );
+        gymId,
+        request.memberId(),
+        request.planId(),
+        startDate);
 
     return ResponseEntity
-      .status(HttpStatus.CREATED)
-      .body(ApiResponse.success(MemberMembershipResponse.from(membership, gymId), "Member subscribed successfully"));
+        .status(HttpStatus.CREATED)
+        .body(ApiResponse.success(MemberMembershipResponse.from(membership, gymId), "Member subscribed successfully"));
   }
 
   @GetMapping("/{membershipId}")
 
-  @PreAuthorize("hasAnyAuthority('members:view', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:view', 'self:service') and @membershipAccess.canViewMembership(#membershipId)")
   @Operation(summary = "Get membership", description = "Get membership by ID")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> getMembership(@PathVariable UUID membershipId) {
     MemberMembership membership = membershipService.getMembershipById(membershipId);
@@ -70,19 +69,19 @@ public class MembershipController {
 
   @GetMapping("/member/{memberId}")
 
-  @PreAuthorize("hasAnyAuthority('members:view', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:view', 'self:service') and @membershipAccess.canViewMember(#memberId)")
   @Operation(summary = "Get member's memberships", description = "Get membership history for a member")
   public ResponseEntity<ApiResponse<List<MemberMembershipResponse>>> getMemberMemberships(@PathVariable UUID memberId) {
     List<MemberMembership> memberships = membershipService.getMembershipHistory(memberId);
     List<MemberMembershipResponse> responses = memberships.stream()
-      .map(MemberMembershipResponse::from)
-      .collect(Collectors.toList());
+        .map(MemberMembershipResponse::from)
+        .collect(Collectors.toList());
     return ResponseEntity.ok(ApiResponse.success(responses));
   }
 
   @GetMapping("/member/{memberId}/active")
 
-  @PreAuthorize("hasAnyAuthority('members:view', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:view', 'self:service') and @membershipAccess.canViewMember(#memberId)")
   @Operation(summary = "Get active membership", description = "Get current active membership for a member")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> getActiveMembership(@PathVariable UUID memberId) {
     MemberMembership membership = membershipService.getActiveMembership(memberId);
@@ -94,8 +93,8 @@ public class MembershipController {
   @PreAuthorize("hasAuthority('members:view')")
   @Operation(summary = "Get gym's memberships", description = "Get all memberships for a gym")
   public ResponseEntity<ApiResponse<List<MemberMembershipResponse>>> getGymMemberships(
-    @PathVariable UUID gymId,
-    @RequestParam(required = false) MembershipStatus status) {
+      @PathVariable UUID gymId,
+      @RequestParam(required = false) MembershipStatus status) {
 
     List<MemberMembership> memberships;
 
@@ -106,8 +105,8 @@ public class MembershipController {
     }
 
     List<MemberMembershipResponse> responses = memberships.stream()
-      .map(m -> MemberMembershipResponse.from(m, gymId))
-      .collect(Collectors.toList());
+        .map(m -> MemberMembershipResponse.from(m, gymId))
+        .collect(Collectors.toList());
 
     return ResponseEntity.ok(ApiResponse.success(responses));
   }
@@ -117,19 +116,18 @@ public class MembershipController {
   @PreAuthorize("hasAuthority('members:view')")
   @Operation(summary = "Get expiring memberships", description = "Get memberships expiring within specified days")
   public ResponseEntity<ApiResponse<List<MemberMembershipResponse>>> getExpiringMemberships(
-    @PathVariable UUID gymId,
-    @RequestParam(defaultValue = "30") int daysAhead) {
+      @PathVariable UUID gymId,
+      @RequestParam(defaultValue = "30") int daysAhead) {
 
     List<MemberMembership> memberships = membershipService.getExpiringMemberships(gymId, daysAhead);
     List<MemberMembershipResponse> responses = memberships.stream()
-      .map(m -> MemberMembershipResponse.from(m, gymId))
-      .collect(Collectors.toList());
+        .map(m -> MemberMembershipResponse.from(m, gymId))
+        .collect(Collectors.toList());
 
     return ResponseEntity.ok(ApiResponse.success(responses));
   }
 
   @GetMapping("/gym/{gymId}/count")
-
   @PreAuthorize("hasAuthority('members:view')")
   @Operation(summary = "Count active memberships", description = "Get count of active memberships for a gym")
   public ResponseEntity<ApiResponse<Long>> getActiveMembershipCount(@PathVariable UUID gymId) {
@@ -138,25 +136,22 @@ public class MembershipController {
   }
 
   @PutMapping("/{membershipId}/freeze")
-
-  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service') and @membershipAccess.canManageMembership(#membershipId)")
   @Operation(summary = "Freeze membership", description = "Freeze/hold a membership")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> freezeMembership(
-    @PathVariable UUID membershipId,
-    @Valid @RequestBody FreezeMembershipRequest request) {
+      @PathVariable UUID membershipId,
+      @Valid @RequestBody FreezeMembershipRequest request) {
 
     MemberMembership membership = membershipService.freezeMembership(
-      membershipId,
-      request.freezeUntil(),
-      request.reason()
-    );
+        membershipId,
+        request.freezeUntil(),
+        request.reason());
 
     return ResponseEntity.ok(ApiResponse.success(MemberMembershipResponse.from(membership), "Membership frozen"));
   }
 
   @PutMapping("/{membershipId}/unfreeze")
-
-  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service') and @membershipAccess.canManageMembership(#membershipId)")
   @Operation(summary = "Unfreeze membership", description = "Unfreeze a frozen membership")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> unfreezeMembership(@PathVariable UUID membershipId) {
     MemberMembership membership = membershipService.unfreezeMembership(membershipId);
@@ -164,7 +159,6 @@ public class MembershipController {
   }
 
   @PutMapping("/{membershipId}/renew")
-
   @PreAuthorize("hasAuthority('members:manage')")
   @Operation(summary = "Renew membership", description = "Manually renew a membership")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> renewMembership(@PathVariable UUID membershipId) {
@@ -174,19 +168,18 @@ public class MembershipController {
 
   @PutMapping("/{membershipId}/cancel")
 
-  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service') and @membershipAccess.canManageMembership(#membershipId)")
   @Operation(summary = "Cancel membership", description = "Cancel a membership")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> cancelMembership(
-    @PathVariable UUID membershipId,
-    @RequestParam(defaultValue = "false") boolean immediate) {
+      @PathVariable UUID membershipId,
+      @RequestParam(defaultValue = "false") boolean immediate) {
 
     MemberMembership membership = membershipService.cancelMembership(membershipId, immediate);
     return ResponseEntity.ok(ApiResponse.success(MemberMembershipResponse.from(membership), "Membership cancelled"));
   }
 
   @PutMapping("/{membershipId}/use-credit")
-
-  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('members:manage', 'self:service') and @membershipAccess.canManageMembership(#membershipId)")
   @Operation(summary = "Use class credit", description = "Use a class credit from membership")
   public ResponseEntity<ApiResponse<MemberMembershipResponse>> useClassCredit(@PathVariable UUID membershipId) {
     MemberMembership membership = membershipService.useClassCredit(membershipId);

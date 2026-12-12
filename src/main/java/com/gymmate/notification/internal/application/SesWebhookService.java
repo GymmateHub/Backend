@@ -8,6 +8,8 @@ import com.gymmate.notification.internal.domain.SuppressionReason;
 import com.gymmate.notification.internal.application.port.SnsProcessedMessageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Service processing incoming Amazon SNS webhooks for SES event delivery.
@@ -24,13 +30,43 @@ import java.time.Duration;
  */
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class SesWebhookService {
+
+    private static final Pattern SNS_SUBSCRIBE_URL_PATTERN =
+            Pattern.compile("^https://sns\\.[a-z0-9\\-]+\\.amazonaws\\.com/.*$");
 
     private final ObjectMapper objectMapper;
     private final InboundMessageVerifier signatureVerifier;
     private final SnsProcessedMessageRepository processedMessageRepository;
     private final EmailSuppressionService suppressionService;
+    private final Set<String> allowedTopicArns;
+
+    @Autowired
+    public SesWebhookService(
+            ObjectMapper objectMapper,
+            InboundMessageVerifier signatureVerifier,
+            SnsProcessedMessageRepository processedMessageRepository,
+            EmailSuppressionService suppressionService,
+            @Value("${app.aws.sns.allowed-topic-arns:}") String allowedTopicArnsCsv) {
+        this.objectMapper = objectMapper;
+        this.signatureVerifier = signatureVerifier;
+        this.processedMessageRepository = processedMessageRepository;
+        this.suppressionService = suppressionService;
+        this.allowedTopicArns = allowedTopicArnsCsv == null || allowedTopicArnsCsv.isBlank()
+                ? Set.of()
+                : Arrays.stream(allowedTopicArnsCsv.split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .collect(Collectors.toUnmodifiableSet());
+    }
+
+    public SesWebhookService(
+            ObjectMapper objectMapper,
+            InboundMessageVerifier signatureVerifier,
+            SnsProcessedMessageRepository processedMessageRepository,
+            EmailSuppressionService suppressionService) {
+        this(objectMapper, signatureVerifier, processedMessageRepository, suppressionService, "");
+    }
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -73,8 +109,13 @@ public class SesWebhookService {
         String topicArn = root.path("TopicArn").asString("");
         log.info("Received SNS SubscriptionConfirmation for topic: {}", topicArn);
 
-        if (subscribeUrl == null || subscribeUrl.isBlank()) {
-            log.error("Missing SubscribeURL in SubscriptionConfirmation payload");
+        if (!isTopicAllowed(topicArn)) {
+            log.error("Rejected SNS SubscriptionConfirmation from untrusted TopicArn: {}", topicArn);
+            return;
+        }
+
+        if (subscribeUrl == null || !SNS_SUBSCRIBE_URL_PATTERN.matcher(subscribeUrl).matches()) {
+            log.error("Rejected invalid SubscribeURL in SubscriptionConfirmation payload");
             return;
         }
 
@@ -115,15 +156,21 @@ public class SesWebhookService {
             return;
         }
 
-        // 1. Check idempotency
-        if (processedMessageRepository.existsByMessageId(messageId)) {
-            log.debug("Skipping already processed SNS message: {}", messageId);
+        // 1. Validate TopicArn allowlist (fail closed when unconfigured or mismatched)
+        if (!isTopicAllowed(topicArn)) {
+            log.error("Rejected SNS Notification from untrusted TopicArn: {}", topicArn);
             return;
         }
 
-        // 2. Verify signature
+        // 2. Verify signature before idempotency DB check or payload parsing
         if (!signatureVerifier.verifySignature(root)) {
             log.error("Signature verification failed for SNS messageId: {}", messageId);
+            return;
+        }
+
+        // 3. Check idempotency
+        if (processedMessageRepository.existsByMessageId(messageId)) {
+            log.debug("Skipping already processed SNS message: {}", messageId);
             return;
         }
 
@@ -150,6 +197,10 @@ public class SesWebhookService {
         } catch (Exception e) {
             log.error("Error parsing/processing SES event JSON inside SNS message {}: {}", messageId, e.getMessage(), e);
         }
+    }
+
+    private boolean isTopicAllowed(String topicArn) {
+        return topicArn != null && !topicArn.isBlank() && allowedTopicArns.contains(topicArn);
     }
 
     private String resolveEventType(JsonNode sesEvent) {

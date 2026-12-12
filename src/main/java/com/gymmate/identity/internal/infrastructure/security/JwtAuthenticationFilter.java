@@ -40,7 +40,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = extractJwtFromRequest(request);
 
-            if (StringUtils.hasText(jwt) && jwtService.validateToken(jwt)) {
+            if (StringUtils.hasText(jwt) && jwtService.validateAccessToken(jwt)) {
                 authenticateUser(jwt);
             } else if (StringUtils.hasText(jwt)) {
                 log.warn("Invalid JWT token for request: {} {}", request.getMethod(), request.getRequestURI());
@@ -51,7 +51,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.clearContext();
         }
 
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     private void authenticateUser(String jwt) {
@@ -61,6 +65,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (!user.isActive()) {
             log.warn("Inactive user attempted to authenticate: {}", userId);
+            SecurityContextHolder.clearContext();
+            return;
+        }
+
+        if (user.isTokenIssuedBeforeCredentialChange(jwtService.extractIssuedAt(jwt))) {
+            log.warn("Rejected JWT issued prior to credential change for user: {}", userId);
             SecurityContextHolder.clearContext();
             return;
         }

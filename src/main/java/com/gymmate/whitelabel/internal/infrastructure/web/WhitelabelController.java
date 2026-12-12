@@ -117,7 +117,8 @@ public class WhitelabelController {
         } catch (Exception e) {
             log.error("SMTP test failed: {}", e.getMessage());
             return ResponseEntity.ok(ApiResponse.success(
-                    TestConnectionResponse.failure("SMTP test failed", e.getMessage())));
+                    TestConnectionResponse.failure("SMTP test failed",
+                            "Could not verify SMTP connection. Please check your host, port, security mode, and credentials.")));
         }
     }
 
@@ -143,7 +144,8 @@ public class WhitelabelController {
         } catch (Exception e) {
             log.error("WhatsApp test failed: {}", e.getMessage());
             return ResponseEntity.ok(ApiResponse.success(
-                    TestConnectionResponse.failure("WhatsApp test failed", e.getMessage())));
+                    TestConnectionResponse.failure("WhatsApp test failed",
+                            "Could not send WhatsApp test message. Please verify your Phone Number ID and API key.")));
         }
     }
 

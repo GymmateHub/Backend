@@ -1,7 +1,9 @@
 package com.gymmate.identity.internal.application;
 
+import com.gymmate.shared.constants.UserRole;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
+import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.identity.internal.domain.Staff;
 import com.gymmate.identity.internal.domain.User;
 import com.gymmate.identity.internal.application.port.StaffRepository;
@@ -35,6 +37,14 @@ public class StaffService {
         // Verify user exists
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
+
+        if (user.getRole() == UserRole.SUPER_ADMIN) {
+            throw new DomainException("UNAUTHORIZED_ACCESS", "Cannot assign platform administrator to staff");
+        }
+        UUID callerTenant = TenantContext.getCurrentTenantId();
+        if (callerTenant != null && (user.getOrganisationId() == null || !callerTenant.equals(user.getOrganisationId()))) {
+            throw new DomainException("UNAUTHORIZED_ACCESS", "User does not belong to your organisation");
+        }
 
         // Check if staff profile already exists
         if (staffRepository.existsByUserId(userId)) {

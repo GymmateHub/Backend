@@ -2,8 +2,10 @@ package com.gymmate.membership.internal.application;
 
 import com.gymmate.membership.internal.domain.MembershipPlan;
 import com.gymmate.membership.internal.application.port.MembershipPlanRepository;
+import com.gymmate.organisation.api.OrganisationApi;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.shared.exception.DomainException;
+import com.gymmate.shared.multitenancy.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ import java.util.UUID;
 public class MembershipPlanService {
 
   private final MembershipPlanRepository membershipPlanRepository;
+  private final OrganisationApi organisationApi;
 
   /**
    * Create a new membership plan for a gym.
@@ -31,6 +34,16 @@ public class MembershipPlanService {
   public MembershipPlan createPlan(UUID gymId, String name, String description,
                                     BigDecimal price, String billingCycle,
                                     Integer durationMonths) {
+    UUID currentOrg = TenantContext.getCurrentTenantId();
+    if (currentOrg != null) {
+      boolean belongs = organisationApi.findGym(gymId)
+          .map(g -> currentOrg.equals(g.organisationId()))
+          .orElse(false);
+      if (!belongs) {
+        throw new DomainException("UNAUTHORIZED_ACCESS", "The selected gym does not belong to your organisation");
+      }
+    }
+
     log.info("Creating membership plan '{}' for gym: {}", name, gymId);
 
     // Validate unique name per gym

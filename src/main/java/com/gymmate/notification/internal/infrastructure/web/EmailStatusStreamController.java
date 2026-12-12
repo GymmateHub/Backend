@@ -1,5 +1,6 @@
 package com.gymmate.notification.internal.infrastructure.web;
 
+import com.gymmate.shared.exception.BadRequestException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.UUID;
 
 /**
  * Real-time e-mail delivery status (SSE) for registration/OTP e-mails. The route is
@@ -30,6 +33,11 @@ public class EmailStatusStreamController {
     @GetMapping(value = "/email-status/{userId}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Email status stream", description = "Subscribe to real-time email delivery status updates")
     public SseEmitter streamEmailStatus(@PathVariable String userId) {
-        return sseEmitterRegistry.createEmailStatusEmitter(userId);
+        try {
+            UUID parsed = UUID.fromString(userId);
+            return sseEmitterRegistry.createEmailStatusEmitter(parsed.toString());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Invalid userId format");
+        }
     }
 }

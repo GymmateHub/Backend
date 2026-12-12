@@ -20,7 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Application service managing platform-wide and organisation-scoped email and notification
@@ -32,6 +34,17 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class MessageTemplateConfigService implements MessageTemplateConfigApi {
 
+    private static final Set<String> TRUSTED_HTML_KEYS = Set.of("invoiceLinksHtml");
+    private static final Pattern DANGEROUS_TAGS = Pattern.compile(
+            "<\\s*(script|iframe|object|embed|form|meta|base)\\b[^>]*>.*?<\\s*/\\s*\\1\\s*>|<\\s*(script|iframe|object|embed|form|meta|base)\\b[^>]*/?>",
+            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern DANGEROUS_ATTRS = Pattern.compile(
+            "\\s+on\\w+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern DANGEROUS_PROTOCOLS = Pattern.compile(
+            "(javascript|vbscript)\\s*:|data\\s*:\\s*text/html",
+            Pattern.CASE_INSENSITIVE);
+
     private final MessageTemplateConfigRepository repository;
 
     @Override
@@ -42,8 +55,10 @@ public class MessageTemplateConfigService implements MessageTemplateConfigApi {
         }
         MessageTemplateConfig config = resolved.config();
         Map<String, Object> safeVars = variables != null ? variables : Map.of();
-        String subject = DefaultMessageTemplates.interpolate(config.getSubjectOrTitle(), safeVars);
-        String body = DefaultMessageTemplates.interpolate(config.getBodyTemplate(), safeVars);
+        String subject = DefaultMessageTemplates.interpolate(config.getSubjectOrTitle(), safeVars)
+                .replace("\r", "").replace("\n", "");
+        String sanitizedTemplate = sanitizeEmailHtml(config.getBodyTemplate());
+        String body = DefaultMessageTemplates.interpolateHtml(sanitizedTemplate, safeVars, TRUSTED_HTML_KEYS);
 
         return new RenderedEmail(
                 config.getTemplateKey(),
@@ -53,6 +68,16 @@ public class MessageTemplateConfigService implements MessageTemplateConfigApi {
                 config.isBodyCustomised(),
                 config.isActive()
         );
+    }
+
+    private static String sanitizeEmailHtml(String html) {
+        if (html == null || html.isEmpty()) {
+            return html;
+        }
+        String clean = DANGEROUS_TAGS.matcher(html).replaceAll("");
+        clean = DANGEROUS_ATTRS.matcher(clean).replaceAll("");
+        clean = DANGEROUS_PROTOCOLS.matcher(clean).replaceAll("#");
+        return clean;
     }
 
     @Override

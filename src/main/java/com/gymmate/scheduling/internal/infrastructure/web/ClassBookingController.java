@@ -30,7 +30,7 @@ public class ClassBookingController {
 
   @PostMapping
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessMember(#request.memberId()) and @bookingAccess.canAccessGym(#request.gymId())")
   @Operation(summary = "Create booking", description = "Book a class or join waitlist if full")
   public ResponseEntity<ApiResponse<BookingResponse>> createBooking(@Valid @RequestBody CreateBookingRequest request) {
     ClassBooking booking = bookingCoordinator.createBooking(request.gymId(), request.memberId(), request.scheduleId(), request.memberNotes());
@@ -39,7 +39,7 @@ public class ClassBookingController {
 
   @GetMapping("/{id}")
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessBooking(#id)")
   public ResponseEntity<ApiResponse<BookingResponse>> getBooking(@PathVariable UUID id) {
     ClassBooking booking = bookingService.getBooking(id);
     return ResponseEntity.ok(ApiResponse.success(BookingResponse.from(booking)));
@@ -47,7 +47,7 @@ public class ClassBookingController {
 
   @GetMapping("/member/{memberId}")
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessMember(#memberId)")
   public ResponseEntity<ApiResponse<List<BookingResponse>>> getBookingsByMember(@PathVariable UUID memberId) {
     List<ClassBooking> bookings = bookingService.getBookingsByMember(memberId);
     List<BookingResponse> res = bookings.stream().map(BookingResponse::from).collect(Collectors.toList());
@@ -75,7 +75,7 @@ public class ClassBookingController {
 
   @PutMapping("/{id}/cancel")
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service')")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessBooking(#id)")
   public ResponseEntity<ApiResponse<BookingResponse>> cancelBooking(@PathVariable UUID id, @RequestParam(required = false) String reason) {
     ClassBooking booking = bookingCoordinator.cancelBooking(id, reason == null ? "Cancelled by user" : reason);
     return ResponseEntity.ok(ApiResponse.success(BookingResponse.from(booking), "Booking cancelled"));

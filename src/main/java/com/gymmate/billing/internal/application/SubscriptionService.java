@@ -133,6 +133,10 @@ public class SubscriptionService {
             throw new IllegalArgumentException("New tier must be a higher tier");
         }
 
+        if (newTier.getPrice().compareTo(java.math.BigDecimal.ZERO) > 0) {
+            stripePaymentService.updateStripeSubscriptionTier(organisationId, newTier, true);
+        }
+
         subscription.upgradeTier(newTier);
         SubscriptionRepository.save(subscription);
 
@@ -154,6 +158,10 @@ public class SubscriptionService {
             throw new IllegalArgumentException(
                     String.format("Cannot downgrade: Current member count (%d) exceeds new tier limit (%d)",
                             subscription.getCurrentMemberCount(), newTier.getMaxMembers()));
+        }
+
+        if (newTier.getPrice().compareTo(java.math.BigDecimal.ZERO) > 0) {
+            stripePaymentService.updateStripeSubscriptionTier(organisationId, newTier, false);
         }
 
         subscription.upgradeTier(newTier);

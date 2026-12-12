@@ -54,7 +54,11 @@ public class SnsSignatureVerifier implements InboundMessageVerifier {
                 return false;
             }
 
-            String signatureVersion = snsPayload.path("SignatureVersion").asString("1");
+            String signatureVersion = snsPayload.path("SignatureVersion").asString("");
+            if (!"2".equals(signatureVersion)) {
+                log.error("Rejected unsupported SNS SignatureVersion: {}", signatureVersion);
+                return false;
+            }
             String type = snsPayload.path("Type").asString("");
 
             String canonicalString = buildCanonicalString(snsPayload, type);
@@ -68,8 +72,7 @@ public class SnsSignatureVerifier implements InboundMessageVerifier {
                 return false;
             }
 
-            String algorithm = "2".equals(signatureVersion) ? "SHA256withRSA" : "SHA1withRSA";
-            Signature sig = Signature.getInstance(algorithm);
+            Signature sig = Signature.getInstance("SHA256withRSA");
             sig.initVerify(publicKey);
             sig.update(canonicalString.getBytes(StandardCharsets.UTF_8));
 
@@ -103,6 +106,7 @@ public class SnsSignatureVerifier implements InboundMessageVerifier {
                 CertificateFactory fact = CertificateFactory.getInstance("X.509");
                 try (InputStream in = response.body()) {
                     X509Certificate cert = (X509Certificate) fact.generateCertificate(in);
+                    cert.checkValidity();
                     return cert.getPublicKey();
                 }
             } catch (Exception e) {

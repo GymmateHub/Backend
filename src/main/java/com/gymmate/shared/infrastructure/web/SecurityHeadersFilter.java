@@ -30,19 +30,23 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
       HttpServletResponse response,
       FilterChain filterChain) throws ServletException, IOException {
 
-    // Content Security Policy
+    // Content Security Policy: strict for API JSON endpoints; allow Scalar UI assets only on /scalar.html
     if (cspEnabled) {
-      String csp = String.format(
-          "default-src 'self'; " +
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; " +
-              "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
-              "img-src 'self' data: https:; " +
-              "font-src 'self' https://cdn.jsdelivr.net; " +
-              "connect-src 'self' %s; " +
-              "frame-ancestors 'none'; " +
-              "base-uri 'self'; " +
-              "form-action 'self'",
-          frontendUrl);
+      String path = request.getRequestURI();
+      boolean isDocsPage = "/scalar.html".equals(path);
+      String csp = isDocsPage
+          ? String.format(
+              "default-src 'self'; " +
+                  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+                  "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+                  "img-src 'self' data: https:; " +
+                  "font-src 'self' https://cdn.jsdelivr.net; " +
+                  "connect-src 'self' %s; " +
+                  "frame-ancestors 'none'; " +
+                  "base-uri 'self'; " +
+                  "form-action 'self'",
+              frontendUrl)
+          : "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
       response.setHeader("Content-Security-Policy", csp);
     }
 
@@ -55,13 +59,9 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     // Other security headers
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("X-Frame-Options", "DENY");
-    response.setHeader("X-XSS-Protection", "1; mode=block");
     response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     response.setHeader("Permissions-Policy",
         "geolocation=(), microphone=(), camera=(), payment=(), usb=()");
-
-    // Remove server information
-    response.setHeader("Server", "");
 
     filterChain.doFilter(request, response);
   }

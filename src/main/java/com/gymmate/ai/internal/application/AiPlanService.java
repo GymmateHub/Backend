@@ -7,7 +7,9 @@ import com.gymmate.ai.internal.domain.AiRecommendation;
 import com.gymmate.ai.internal.application.port.AiRecommendationRepository;
 import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.OrganisationApi;
+import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
+import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.identity.api.IdentityApi;
 import com.gymmate.identity.api.dto.MemberProfile;
 import lombok.RequiredArgsConstructor;
@@ -67,8 +69,10 @@ public class AiPlanService {
      */
     @Transactional
     public AiPlanResponse getOrGeneratePlan(UUID memberId) {
+        UUID tenantOrgId = verifyMemberAccessAndGetOrgId(memberId);
+
         // 1. Cache hit?
-        Optional<AiPlanResponse> cached = getFromCache(memberId);
+        Optional<AiPlanResponse> cached = getFromCache(tenantOrgId, memberId);
         if (cached.isPresent()) {
             log.debug("AI plan cache HIT for member {}", memberId);
             return cached.get();
@@ -79,7 +83,7 @@ public class AiPlanService {
             recommendationRepository.findTopByMemberIdOrderByCreatedAtDesc(memberId);
         if (existing.isPresent()) {
             AiPlanResponse response = AiPlanResponse.fromEntity(existing.get(), false);
-            putInCache(memberId, response);
+            putInCache(tenantOrgId, memberId, response);
             return response;
         }
 
@@ -97,13 +101,15 @@ public class AiPlanService {
      */
     @Transactional
     public AiPlanResponse regeneratePlan(UUID memberId, AiPlanRequest request) {
+        UUID tenantOrgId = verifyMemberAccessAndGetOrgId(memberId);
+
         // Optionally persist updated goals on the Member entity
         if (request != null) {
             applyGoalUpdates(memberId, request);
         }
 
         // Evict stale cache entry
-        evictCache(memberId);
+        evictCache(tenantOrgId, memberId);
 
         return generateAndPersist(memberId, request);
     }
@@ -113,6 +119,7 @@ public class AiPlanService {
      */
     @Transactional(readOnly = true)
     public List<AiPlanResponse> getPlanHistory(UUID memberId) {
+        verifyMemberAccessAndGetOrgId(memberId);
         return recommendationRepository.findByMemberIdOrderByCreatedAtDesc(memberId)
             .stream()
             .map(r -> AiPlanResponse.fromEntity(r, false))
@@ -161,8 +168,17 @@ public class AiPlanService {
         AiRecommendation saved = recommendationRepository.save(recommendation);
         AiPlanResponse response = AiPlanResponse.fromEntity(saved, false);
 
-        putInCache(memberId, response);
+        putInCache(member.organisationId(), memberId, response);
         return response;
+    }
+
+    private UUID verifyMemberAccessAndGetOrgId(UUID memberId) {
+        MemberProfile member = identityApi.getMember(memberId);
+        UUID callerOrgId = TenantContext.getCurrentTenantId();
+        if (callerOrgId != null && !callerOrgId.equals(member.organisationId())) {
+            throw new DomainException("UNAUTHORIZED_ACCESS", "Member does not belong to your organisation");
+        }
+        return member.organisationId();
     }
 
     private void applyGoalUpdates(UUID memberId, AiPlanRequest request) {
@@ -238,13 +254,13 @@ public class AiPlanService {
     // Redis helpers (graceful degradation on Redis unavailability)
     // -------------------------------------------------------------------------
 
-    private String cacheKey(UUID memberId) {
-        return CACHE_KEY_PREFIX + memberId;
+    private String cacheKey(UUID organisationId, UUID memberId) {
+        return CACHE_KEY_PREFIX + (organisationId != null ? organisationId : "global") + ":" + memberId;
     }
 
-    private Optional<AiPlanResponse> getFromCache(UUID memberId) {
+    private Optional<AiPlanResponse> getFromCache(UUID organisationId, UUID memberId) {
         try {
-            Object value = redisTemplate.opsForValue().get(cacheKey(memberId));
+            Object value = redisTemplate.opsForValue().get(cacheKey(organisationId, memberId));
             if (value instanceof AiPlanResponse plan) {
                 // Return with cached=true flag
                 return Optional.of(new AiPlanResponse(
@@ -260,17 +276,17 @@ public class AiPlanService {
         return Optional.empty();
     }
 
-    private void putInCache(UUID memberId, AiPlanResponse response) {
+    private void putInCache(UUID organisationId, UUID memberId, AiPlanResponse response) {
         try {
-            redisTemplate.opsForValue().set(cacheKey(memberId), response, cacheTtlHours, TimeUnit.HOURS);
+            redisTemplate.opsForValue().set(cacheKey(organisationId, memberId), response, cacheTtlHours, TimeUnit.HOURS);
         } catch (Exception e) {
             log.warn("Redis write failed for member {} — plan not cached: {}", memberId, e.getMessage());
         }
     }
 
-    private void evictCache(UUID memberId) {
+    private void evictCache(UUID organisationId, UUID memberId) {
         try {
-            redisTemplate.delete(cacheKey(memberId));
+            redisTemplate.delete(cacheKey(organisationId, memberId));
         } catch (Exception e) {
             log.warn("Redis eviction failed for member {}: {}", memberId, e.getMessage());
         }

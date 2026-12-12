@@ -13,6 +13,7 @@ import com.gymmate.identity.api.spi.GymDirectory;
 import com.gymmate.identity.internal.domain.User;
 import com.gymmate.identity.internal.domain.UserInvite;
 import com.gymmate.shared.constants.UserRole;
+import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.shared.security.RolePermissions;
 import com.gymmate.identity.internal.application.port.UserInviteRepository;
 import com.gymmate.identity.internal.application.port.UserRepository;
@@ -50,6 +51,7 @@ public class InviteService {
         GymDirectory.GymSummary gym = gymDirectory.getGymSummary(gymId);
         User inviter = userRepository.findById(invitedByUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", invitedByUserId.toString()));
+        verifyGymAccess(gym);
 
         // Check if user already exists
         if (userRepository.existsByEmail(request.email())) {
@@ -70,34 +72,33 @@ public class InviteService {
             throw new BadRequestException("Only managers, staff and trainers can be invited");
         }
 
-        String token = UUID.randomUUID().toString();
-        String tokenHash = hashToken(token);
+        String rawToken = UUID.randomUUID().toString();
+        String tokenHash = hashToken(rawToken);
 
         UserInvite invite = UserInvite.builder()
                 .gymId(gymId)
-                .organisationId(gym.organisationId())
                 .invitedBy(invitedByUserId)
                 .email(request.email())
                 .role(request.role())
                 .firstName(request.firstName())
                 .lastName(request.lastName())
-                .token(token)
+                .token(tokenHash)
                 .tokenHash(tokenHash)
                 .status(InviteStatus.PENDING)
                 .expiresAt(LocalDateTime.now().plusHours(72))
                 .build();
+        invite.setOrganisationId(gym.organisationId());
 
         userInviteRepository.save(invite);
 
-        sendInviteEmail(invite, gym.name(), inviter.getFullName());
+        sendInviteEmail(invite, rawToken, gym.name(), inviter.getFullName());
 
         return InviteResponse.fromEntity(invite);
     }
 
     @Transactional(readOnly = true)
     public ValidateInviteResponse validateInvite(String token) {
-        UserInvite invite = userInviteRepository.findByToken(token)
-                .orElseThrow(() -> new ResourceNotFoundException("Invite", "token", token));
+        UserInvite invite = findByRawToken(token);
 
         GymDirectory.GymSummary gym = gymDirectory.getGymSummary(invite.getGymId());
         User inviter = userRepository.findById(invite.getInvitedBy())
@@ -121,8 +122,7 @@ public class InviteService {
 
     @Transactional
     public void acceptInvite(String token) {
-        UserInvite invite = userInviteRepository.findByToken(token)
-                .orElseThrow(() -> new ResourceNotFoundException("Invite", "token", token));
+        UserInvite invite = findByRawToken(token);
 
         if (invite.getStatus() != InviteStatus.PENDING) {
             throw new BadRequestException("Invite is not pending");
@@ -137,44 +137,68 @@ public class InviteService {
     }
 
     @Transactional
-    public InviteResponse resendInvite(UUID inviteId, UUID userId) {
+    public InviteResponse resendInvite(UUID gymId, UUID inviteId, UUID userId) {
         UserInvite invite = userInviteRepository.findById(inviteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invite", inviteId.toString()));
+        if (!invite.getGymId().equals(gymId)) {
+            throw new ResourceNotFoundException("Invite", inviteId.toString());
+        }
 
         GymDirectory.GymSummary gym = gymDirectory.getGymSummary(invite.getGymId());
+        verifyGymAccess(gym);
         User inviter = userRepository.findById(userId).orElseThrow();
 
         // Regenerate token/expiry
-        String token = UUID.randomUUID().toString();
-        invite.setToken(token);
-        invite.setTokenHash(hashToken(token));
+        String rawToken = UUID.randomUUID().toString();
+        String tokenHash = hashToken(rawToken);
+        invite.setToken(tokenHash);
+        invite.setTokenHash(tokenHash);
         invite.setExpiresAt(LocalDateTime.now().plusHours(72));
         invite.setStatus(InviteStatus.PENDING);
 
         userInviteRepository.save(invite);
 
-        sendInviteEmail(invite, gym.name(), inviter.getFullName());
+        sendInviteEmail(invite, rawToken, gym.name(), inviter.getFullName());
 
         return InviteResponse.fromEntity(invite);
     }
 
     @Transactional
-    public void revokeInvite(UUID inviteId) {
+    public void revokeInvite(UUID gymId, UUID inviteId) {
         UserInvite invite = userInviteRepository.findById(inviteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invite", inviteId.toString()));
+        if (!invite.getGymId().equals(gymId)) {
+            throw new ResourceNotFoundException("Invite", inviteId.toString());
+        }
+        verifyGymAccess(gymDirectory.getGymSummary(invite.getGymId()));
 
         invite.setStatus(InviteStatus.REVOKED);
         userInviteRepository.save(invite);
     }
 
     public List<InviteResponse> getInvitesForGym(UUID gymId) {
+        verifyGymAccess(gymDirectory.getGymSummary(gymId));
         return userInviteRepository.findByGymId(gymId).stream()
                 .map(InviteResponse::fromEntity)
                 .collect(Collectors.toList());
     }
 
-    private void sendInviteEmail(UserInvite invite, String gymName, String inviterName) {
-        String inviteLink = frontendUrl + "/invite?token=" + invite.getToken();
+    private UserInvite findByRawToken(String rawToken) {
+        String tokenHash = hashToken(rawToken);
+        return userInviteRepository.findByTokenHash(tokenHash)
+                .or(() -> userInviteRepository.findByToken(rawToken))
+                .orElseThrow(() -> new ResourceNotFoundException("Invite", "token", "[redacted]"));
+    }
+
+    private void verifyGymAccess(GymDirectory.GymSummary gym) {
+        UUID currentTenant = TenantContext.getCurrentTenantId();
+        if (currentTenant != null && !currentTenant.equals(gym.organisationId())) {
+            throw new BadRequestException("The selected gym does not belong to your organisation");
+        }
+    }
+
+    private void sendInviteEmail(UserInvite invite, String rawToken, String gymName, String inviterName) {
+        String inviteLink = frontendUrl + "/invite?token=" + rawToken;
         RenderedEmail rendered = messageTemplateConfigApi.renderEmail(
                 "EMAIL_USER_INVITE",
                 invite.getOrganisationId(),

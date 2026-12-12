@@ -1,13 +1,17 @@
 package com.gymmate.identity.internal.infrastructure.security;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Set;
 
 /**
  * Validates JWT secret configuration at application startup.
@@ -20,8 +24,16 @@ public class JwtSecretValidator {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
+    @Autowired(required = false)
+    private Environment environment;
+
     private static final int MIN_SECRET_LENGTH = 32; // 256 bits
     private static final String DEFAULT_SECRET = "default-dev-secret-key-change-in-production-minimum-32-chars";
+    private static final Set<String> KNOWN_DEFAULT_SECRETS = Set.of(
+            DEFAULT_SECRET,
+            "Z3ltbWF0ZV9qd3Rfc2VjcmV0X2tleV9tdXN0X2JlX2F0X2xlYXN0XzMyX2J5dGVzX2xvbmdfMTIzNDU2",
+            "gymmate_jwt_secret_key_must_be_at_least_32_bytes_long_123456",
+            "gymmate_jwt_secret_key_change_me_to_at_least_32_bytes_long_123456");
 
     /**
      * Validates JWT secret when application is ready.
@@ -33,8 +45,14 @@ public class JwtSecretValidator {
         log.info("SECURITY: Validating JWT secret configuration...");
         log.info("=================================================================");
 
-        // Check if default secret is being used
-        if (jwtSecret.equals(DEFAULT_SECRET)) {
+        boolean isNonDevOrProd = environment == null
+                || environment.acceptsProfiles(Profiles.of("prod", "production"))
+                || !environment.acceptsProfiles(Profiles.of("dev", "test", "docker"));
+
+        // Check if a known default secret is being used
+        if (jwtSecret == null || jwtSecret.isBlank()
+                || DEFAULT_SECRET.equals(jwtSecret)
+                || (isNonDevOrProd && KNOWN_DEFAULT_SECRETS.contains(jwtSecret))) {
             String error = """
                     
                     ╔════════════════════════════════════════════════════════════════╗

@@ -334,6 +334,8 @@ public class RefundRequestService {
      */
     @Transactional(readOnly = true)
     public List<RefundAuditLog> getAuditTrail(UUID requestId) {
+        // Verify caller tenant access to the refund request before returning audit trail.
+        findRequestById(requestId);
         return auditLogRepository.findByRefundRequestIdOrderByCreatedAtAsc(requestId);
     }
 

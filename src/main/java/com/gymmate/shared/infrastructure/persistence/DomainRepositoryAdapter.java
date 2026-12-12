@@ -130,6 +130,9 @@ public abstract class DomainRepositoryAdapter {
     protected void delete(JpaRepository repository, Object domain) {
         MappingContext ctx = contexts.current();
         Object entity = ctx.entityFor(domain);
+        if (!JpaDomainRepositoryAdapter.visibleToCurrentTenant(entity)) {
+            return;
+        }
         repository.delete(entity);
         ctx.forget(domain);
     }

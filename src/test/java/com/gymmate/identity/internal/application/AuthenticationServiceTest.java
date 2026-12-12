@@ -136,15 +136,65 @@ class AuthenticationServiceTest {
         UUID gymId = UUID.randomUUID();
         User user = userWithPassword(userId);
         user.setOrganisationId(orgId);
-        org.mockito.Mockito.when(jwtService.validateToken("refresh")).thenReturn(true);
-        org.mockito.Mockito.when(jwtService.extractUserId("refresh")).thenReturn(userId);
-        org.mockito.Mockito.when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(user));
-        org.mockito.Mockito.when(gymDirectory.findDefaultActiveGymId(orgId)).thenReturn(java.util.Optional.of(gymId));
-        org.mockito.Mockito.when(jwtService.generateToken(user, gymId)).thenReturn("access-with-gym");
+        when(jwtService.validateRefreshToken("refresh")).thenReturn(true);
+        when(jwtService.extractUserId("refresh")).thenReturn(userId);
+        when(jwtService.extractIssuedAt("refresh")).thenReturn(new java.util.Date());
+        when(jwtService.extractExpiration("refresh")).thenReturn(new java.util.Date(System.currentTimeMillis() + 60_000));
+        when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(user));
+        when(gymDirectory.findDefaultActiveGymId(orgId)).thenReturn(java.util.Optional.of(gymId));
+        when(jwtService.generateToken(user, gymId)).thenReturn("access-with-gym");
 
         var tokens = authenticationService.refreshToken(
                 new com.gymmate.identity.internal.application.dto.RefreshTokenRequest("refresh", null));
 
         org.assertj.core.api.Assertions.assertThat(tokens.accessToken()).isEqualTo("access-with-gym");
+        verify(tokenBlacklistRepository).save(any());
+    }
+
+    @Test
+    void refreshWithForeignGymIdIsRejected() {
+        UUID userId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        UUID otherOrgId = UUID.randomUUID();
+        UUID foreignGymId = UUID.randomUUID();
+        User user = userWithPassword(userId);
+        user.setOrganisationId(orgId);
+        when(jwtService.validateRefreshToken("refresh")).thenReturn(true);
+        when(jwtService.extractUserId("refresh")).thenReturn(userId);
+        when(jwtService.extractIssuedAt("refresh")).thenReturn(new java.util.Date());
+        when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(user));
+        when(gymDirectory.getGymSummary(foreignGymId))
+                .thenReturn(new com.gymmate.identity.api.spi.GymDirectory.GymSummary(foreignGymId, "Other", otherOrgId));
+
+        assertThrows(com.gymmate.shared.exception.InvalidTokenException.class,
+                () -> authenticationService.refreshToken(
+                        new com.gymmate.identity.internal.application.dto.RefreshTokenRequest("refresh", foreignGymId)));
+        verify(tokenBlacklistRepository, never()).save(any());
+    }
+
+    @Test
+    void initiatePasswordReset_doesNotThrowForUnknownEmail() {
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(java.util.Optional.empty());
+
+        assertDoesNotThrow(() -> authenticationService.initiatePasswordReset(
+                new com.gymmate.identity.internal.application.dto.PasswordResetRequest("missing@example.com")));
+        verifyNoInteractions(emailService);
+    }
+
+    @Test
+    void confirmPasswordReset_enforcesPasswordPolicy() {
+        UUID userId = UUID.randomUUID();
+        User user = userWithPassword(userId);
+        var resetToken = com.gymmate.identity.internal.domain.PasswordResetToken.create(user, "hashed", 30);
+        when(resetTokenRepository.findByToken(anyString())).thenReturn(java.util.Optional.of(resetToken));
+        when(passwordPolicyService.validatePassword("weak", userId))
+                .thenReturn(new PasswordPolicyService.PasswordValidationResult(false, List.of("too short")));
+
+        DomainException ex = assertThrows(DomainException.class,
+                () -> authenticationService.confirmPasswordReset(
+                        new com.gymmate.identity.internal.application.dto.PasswordResetConfirmRequest("raw-token", "weak")));
+
+        assertEquals("WEAK_PASSWORD", ex.getErrorCode());
+        verify(userRepository, never()).save(any(User.class));
     }
 }

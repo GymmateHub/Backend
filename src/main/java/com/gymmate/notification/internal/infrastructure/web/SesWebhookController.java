@@ -2,11 +2,13 @@ package com.gymmate.notification.internal.infrastructure.web;
 
 import com.gymmate.notification.internal.application.EmailSuppressionService;
 import com.gymmate.notification.internal.application.SesWebhookService;
+import com.gymmate.notification.internal.application.UnsubscribeTokenService;
 import com.gymmate.notification.internal.domain.SuppressionReason;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,6 +24,7 @@ public class SesWebhookController {
 
     private final SesWebhookService sesWebhookService;
     private final EmailSuppressionService suppressionService;
+    private final UnsubscribeTokenService unsubscribeTokenService;
 
     /**
      * Receive Amazon SNS notifications containing SES event feedback (bounces, complaints, delivery, rejects).
@@ -44,17 +47,20 @@ public class SesWebhookController {
             @RequestParam(required = false) String email,
             @RequestParam(required = false) String token) {
 
-        if (email != null && !email.isBlank()) {
-            suppressionService.suppressPermanent(
-                    email,
-                    SuppressionReason.UNSUBSCRIBED,
-                    "Unsubscribed",
-                    "OneClick",
-                    "RFC 8058 One-Click Unsubscribe",
-                    null,
-                    null);
-            log.info("Processed one-click unsubscribe for {}", email);
+        if (!unsubscribeTokenService.verifyToken(email, token)) {
+            log.warn("Rejected one-click unsubscribe with missing or invalid token");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid or expired unsubscribe token");
         }
+
+        suppressionService.suppressPermanent(
+                email.trim(),
+                SuppressionReason.UNSUBSCRIBED,
+                "Unsubscribed",
+                "OneClick",
+                "RFC 8058 One-Click Unsubscribe",
+                null,
+                null);
+        log.info("Processed verified one-click unsubscribe");
 
         return ResponseEntity.ok("Unsubscribed successfully");
     }
@@ -64,17 +70,21 @@ public class SesWebhookController {
      */
     @GetMapping("/unsubscribe")
     @Operation(summary = "Web Unsubscribe", description = "Handles browser-based unsubscribe requests")
-    public ResponseEntity<String> handleWebUnsubscribe(@RequestParam(required = false) String email) {
-        if (email != null && !email.isBlank()) {
-            suppressionService.suppressPermanent(
-                    email,
-                    SuppressionReason.UNSUBSCRIBED,
-                    "Unsubscribed",
-                    "WebClick",
-                    "Web Unsubscribe",
-                    null,
-                    null);
+    public ResponseEntity<String> handleWebUnsubscribe(
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String token) {
+        if (!unsubscribeTokenService.verifyToken(email, token)) {
+            log.warn("Rejected web unsubscribe with missing or invalid token");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid or expired unsubscribe link.");
         }
+        suppressionService.suppressPermanent(
+                email.trim(),
+                SuppressionReason.UNSUBSCRIBED,
+                "Unsubscribed",
+                "WebClick",
+                "Web Unsubscribe",
+                null,
+                null);
         return ResponseEntity.ok("You have been unsubscribed from our email communications.");
     }
 }

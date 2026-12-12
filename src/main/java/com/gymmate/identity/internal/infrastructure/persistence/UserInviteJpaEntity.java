@@ -1,9 +1,8 @@
 package com.gymmate.identity.internal.infrastructure.persistence;
 
-import com.gymmate.shared.infrastructure.persistence.TenantOwned;
 import com.gymmate.shared.constants.InviteStatus;
 import com.gymmate.shared.constants.UserRole;
-import com.gymmate.shared.infrastructure.persistence.BaseAuditJpaEntity;
+import com.gymmate.shared.infrastructure.persistence.TenantJpaEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,13 +26,10 @@ import com.gymmate.shared.infrastructure.persistence.DomainModel;
 @Setter
 @NoArgsConstructor
 @DomainModel(UserInvite.class)
-public class UserInviteJpaEntity extends BaseAuditJpaEntity implements TenantOwned {
+public class UserInviteJpaEntity extends TenantJpaEntity {
 
     @Column(name = "gym_id", nullable = false)
     private UUID gymId;
-
-    @Column(name = "organisation_id", nullable = false)
-    private UUID organisationId;
 
     @Column(name = "invited_by", nullable = false)
     private UUID invitedBy;

@@ -3,9 +3,11 @@ package com.gymmate.shared.infrastructure.config;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile("dev")
 @Slf4j
 public class MailConfigDebugger {
 
@@ -24,14 +26,12 @@ public class MailConfigDebugger {
   @PostConstruct
   public void logMailConfig() {
     log.info("=================================================");
-    log.info("📧 MAIL CONFIGURATION DEBUG");
+    log.info("MAIL CONFIGURATION DEBUG (dev)");
     log.info("=================================================");
     log.info("Host: {}", mailHost);
     log.info("Port: {}", mailPort);
-    log.info("Username: {}", mailUsername);
-    log.info("Password loaded: {}", mailPassword.equals("NOT_SET") ? "❌ NO" : "✅ YES");
-    log.info("Password length: {}", mailPassword.equals("NOT_SET") ? 0 : mailPassword.length());
-    log.info("Password first 3 chars: {}", mailPassword.equals("NOT_SET") ? "N/A" : mailPassword.substring(0, Math.min(3, mailPassword.length())) + "***");
+    log.info("Username configured: {}", !"NOT_SET".equals(mailUsername));
+    log.info("Password configured: {}", !"NOT_SET".equals(mailPassword) && !mailPassword.isBlank());
     log.info("=================================================");
   }
 }

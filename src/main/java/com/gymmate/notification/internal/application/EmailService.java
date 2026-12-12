@@ -133,7 +133,7 @@ public class EmailService implements EmailApi {
         sseEmitterRegistry.sendEmailStatus(userId, "SENDING", "Sending verification email...");
 
         try {
-            log.info("Attempting to send OTP email to: {} with OTP: {}", to, otp);
+            log.info("Attempting to send OTP email for userId: {}", userId);
 
             Context context = new Context();
             context.setVariable("firstName", firstName);
@@ -382,7 +382,7 @@ public class EmailService implements EmailApi {
 
         helper.setFrom(from);
         helper.setTo(to);
-        helper.setSubject(subject);
+        helper.setSubject(stripCrLf(subject));
         helper.setText(content, true);
         if (content.contains("cid:" + LOGO_CONTENT_ID)) {
             helper.addInline(LOGO_CONTENT_ID, LOGO, "image/png"); // after setText, as Spring requires
@@ -408,10 +408,15 @@ public class EmailService implements EmailApi {
         // Attach RFC 8058 one-click unsubscribe headers if an unsubscribe link is
         // supplied
         if (StringUtils.hasText(unsubscribeUrl)) {
-            message.setHeader("List-Unsubscribe", "<" + unsubscribeUrl + ">, <mailto:unsubscribe@gymmatehub.com>");
+            String safeUnsubUrl = stripCrLf(unsubscribeUrl);
+            message.setHeader("List-Unsubscribe", "<" + safeUnsubUrl + ">, <mailto:unsubscribe@gymmatehub.com>");
             message.setHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
         }
 
         mailSender.send(message);
+    }
+
+    private static String stripCrLf(String value) {
+        return value == null ? "" : value.replace("\r", "").replace("\n", "");
     }
 }

@@ -2,7 +2,7 @@ package com.gymmate.identity.internal.domain;
 
 import com.gymmate.shared.constants.InviteStatus;
 import com.gymmate.shared.constants.UserRole;
-import com.gymmate.shared.domain.BaseAuditEntity;
+import com.gymmate.shared.domain.TenantEntity;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,11 +18,9 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class UserInvite extends BaseAuditEntity {
+public class UserInvite extends TenantEntity {
 
     private UUID gymId;
-
-    private UUID organisationId;
 
     private UUID invitedBy;
 

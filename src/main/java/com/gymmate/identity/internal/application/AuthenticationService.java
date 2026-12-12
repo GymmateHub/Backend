@@ -45,7 +45,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Date;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -203,22 +207,29 @@ public class AuthenticationService {
     @Transactional
     @AuditLog(eventType = AuditEventType.PASSWORD_RESET_REQUEST, message = "Password reset requested")
     public void initiatePasswordReset(PasswordResetRequest request) {
-        User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", request.email()));
+        var userOpt = userRepository.findByEmail(request.email());
+        if (userOpt.isEmpty()) {
+            log.debug("Password reset requested for non-existent account");
+            return;
+        }
+        User user = userOpt.get();
 
         resetTokenRepository.deleteByUser_Id(user.getId());
 
-        String token = UUID.randomUUID().toString();
-        PasswordResetToken resetToken = PasswordResetToken.create(user, token, passwordResetExpirationMinutes);
+        String rawToken = UUID.randomUUID().toString();
+        String tokenHash = sha256Hex(rawToken);
+        PasswordResetToken resetToken = PasswordResetToken.create(user, tokenHash, passwordResetExpirationMinutes);
         resetTokenRepository.save(resetToken);
 
-        String resetLink = String.format("%s/reset-password?token=%s", frontendUrl, token);
+        String resetLink = String.format("%s/reset-password?token=%s", frontendUrl, rawToken);
         emailService.sendPasswordResetEmail(user.getEmail(), user.getFirstName(), resetLink);
     }
 
     @Transactional
     public void confirmPasswordReset(PasswordResetConfirmRequest request) {
-        PasswordResetToken resetToken = resetTokenRepository.findByToken(request.token())
+        String tokenHash = sha256Hex(request.token());
+        PasswordResetToken resetToken = resetTokenRepository.findByToken(tokenHash)
+                .or(() -> resetTokenRepository.findByToken(request.token()))
                 .orElseThrow(() -> new InvalidTokenException("Invalid or expired password reset token"));
 
         if (resetToken.isExpired()) {
@@ -227,8 +238,20 @@ public class AuthenticationService {
         }
 
         User user = resetToken.getUser();
-        user.setPasswordHash(passwordService.encode(request.newPassword()));
+        PasswordPolicyService.PasswordValidationResult policyResult =
+                passwordPolicyService.validatePassword(request.newPassword(), user.getId());
+        if (!policyResult.valid()) {
+            throw new DomainException("WEAK_PASSWORD",
+                    "Password does not meet security requirements: " + String.join(", ", policyResult.errors()));
+        }
+
+        String newHashedPassword = passwordService.encode(request.newPassword());
+        user.setPasswordHash(newHashedPassword);
+        user.markCredentialsChanged();
         userRepository.save(user);
+
+        passwordPolicyService.addToPasswordHistory(user.getId(), newHashedPassword);
+        loginAttemptService.loginSucceeded(user.getEmail());
         resetTokenRepository.delete(resetToken);
     }
 
@@ -236,19 +259,37 @@ public class AuthenticationService {
 
     @Transactional
     public TokenResponse refreshToken(RefreshTokenRequest request) {
-        if (!jwtService.validateToken(request.refreshToken())) {
+        String rawRefreshToken = request.refreshToken();
+        if (!jwtService.validateRefreshToken(rawRefreshToken)) {
             throw new InvalidTokenException("Invalid refresh token");
         }
 
-        UUID userId = jwtService.extractUserId(request.refreshToken());
+        UUID userId = jwtService.extractUserId(rawRefreshToken);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
 
-        // TODO: This logic is incomplete. the existing refresh token should be
-        // blacklisted upon generating a new one.
-        // Keep the gym context across refreshes: clients send only the refresh token, so fall
-        // back to the user's default gym, as login does.
-        UUID gymId = request.tenantId() != null ? request.tenantId() : resolveDefaultGymId(user);
+        if (!user.isActive()) {
+            throw new InvalidTokenException("Account is not active");
+        }
+
+        if (user.isTokenIssuedBeforeCredentialChange(jwtService.extractIssuedAt(rawRefreshToken))) {
+            throw new InvalidTokenException("Refresh token has been revoked due to credential change");
+        }
+
+        UUID gymId;
+        if (request.tenantId() != null) {
+            gymId = validateRequestedGymForUser(user, request.tenantId());
+        } else {
+            gymId = resolveDefaultGymId(user);
+        }
+
+        // Rotate refresh token: blacklist the consumed refresh token so it cannot be replayed.
+        Date expiresAt = jwtService.extractExpiration(rawRefreshToken);
+        if (expiresAt != null && !jwtService.isTokenBlacklisted(rawRefreshToken)) {
+            tokenBlacklistRepository.save(
+                    TokenBlacklist.create(rawRefreshToken, userId, expiresAt, "Refresh token rotated"));
+        }
+
         String newAccessToken = gymId != null
                 ? jwtService.generateToken(user, gymId)
                 : jwtService.generateToken(user);
@@ -261,7 +302,7 @@ public class AuthenticationService {
 
     @Transactional
     public LoginResponse acceptInvite(InviteAcceptRequest request) {
-        log.info("Accepting invite with token: {}", request.inviteToken());
+        log.info("Processing team invite acceptance");
 
         ValidateInviteResponse validated = inviteService.validateInvite(request.inviteToken());
 
@@ -309,7 +350,9 @@ public class AuthenticationService {
             }
         }
 
-        String accessToken = jwtService.generateToken(user);
+        String accessToken = validated.gymId() != null
+                ? jwtService.generateToken(user, validated.gymId())
+                : jwtService.generateToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
 
         return new LoginResponse(
@@ -321,7 +364,7 @@ public class AuthenticationService {
                 user.getLastName(),
                 user.getRole(),
                 user.getOrganisationId(),
-                null,
+                validated.gymId(),
                 true);
     }
 
@@ -421,6 +464,7 @@ public class AuthenticationService {
     }
 
     // Update password change methods to check history
+    @Transactional
     @AuditLog(eventType = AuditEventType.PASSWORD_CHANGE, message = "Password changed successfully")
     public void changePassword(UUID userId, String oldPassword, String newPassword) {
         User user = userRepository.findById(userId)
@@ -442,9 +486,10 @@ public class AuthenticationService {
                     "Password does not meet security requirements: " + String.join(", ", result.errors()));
         }
 
-        // Update password
+        // Update password and revoke tokens issued prior to change
         String newHashedPassword = passwordService.encode(newPassword);
         user.setPasswordHash(newHashedPassword);
+        user.markCredentialsChanged();
         userRepository.save(user);
 
         // Add to password history
@@ -452,6 +497,35 @@ public class AuthenticationService {
     }
 
     // ==================== PRIVATE HELPERS ====================
+
+    private UUID validateRequestedGymForUser(User user, UUID requestedGymId) {
+        if (user.getRole() == UserRole.SUPER_ADMIN) {
+            return requestedGymId;
+        }
+        if (user.getOrganisationId() == null) {
+            throw new InvalidTokenException("User is not associated with an organisation");
+        }
+        try {
+            GymDirectory.GymSummary gym = gymDirectory.getGymSummary(requestedGymId);
+            if (!user.getOrganisationId().equals(gym.organisationId())) {
+                log.warn("Cross-tenant gym {} requested on refresh for user {}", requestedGymId, user.getId());
+                throw new InvalidTokenException("Invalid gym context for user");
+            }
+            return requestedGymId;
+        } catch (ResourceNotFoundException e) {
+            throw new InvalidTokenException("Invalid gym context for user");
+        }
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
 
     /** Enforces the password policy for a new account; package-visible for the identity facade. */
     void validatePassword(String password) {

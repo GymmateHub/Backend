@@ -21,23 +21,31 @@ public class RateLimitingService {
   private static final String RATE_LIMIT_PREFIX = "rate_limit:";
   private static final String IP_RATE_LIMIT_PREFIX = "ip_rate_limit:";
 
-  // Rate limit configurations
-  private static final Map<String, RateLimitConfig> RATE_LIMITS = Map.of(
-    "/api/auth/login", new RateLimitConfig(500, Duration.ofMinutes(15)), // 500 attempts per 15 min
-    "/api/auth/register", new RateLimitConfig(100, Duration.ofMinutes(60)), // 100 registrations per hour
-    "/api/auth/forgot-password", new RateLimitConfig(50, Duration.ofMinutes(60)), // 50 password resets per hour
-    "/api/auth/verify-otp", new RateLimitConfig(100, Duration.ofMinutes(5)), // 100 OTP attempts per 5 min
-    "/api/auth/resend-otp", new RateLimitConfig(50, Duration.ofMinutes(5)), // 50 resends per 5 min
-    "default", new RateLimitConfig(1000, Duration.ofMinutes(1)), // 1000 requests per minute
-    "upload", new RateLimitConfig(100, Duration.ofMinutes(5)) // 100 uploads per 5 minutes
+  // Rate limit configurations (aligned with actual controller routes)
+  private static final Map<String, RateLimitConfig> RATE_LIMITS = Map.ofEntries(
+    Map.entry("/api/auth/login", new RateLimitConfig(20, Duration.ofMinutes(15))),
+    Map.entry("/api/auth/register/owner", new RateLimitConfig(10, Duration.ofMinutes(60))),
+    Map.entry("/api/auth/register/member", new RateLimitConfig(15, Duration.ofMinutes(60))),
+    Map.entry("/api/users/register/gym-owner", new RateLimitConfig(10, Duration.ofMinutes(60))),
+    Map.entry("/api/auth/password-reset/request", new RateLimitConfig(10, Duration.ofMinutes(60))),
+    Map.entry("/api/auth/password-reset/confirm", new RateLimitConfig(15, Duration.ofMinutes(15))),
+    Map.entry("/api/auth/register/verify-otp", new RateLimitConfig(15, Duration.ofMinutes(5))),
+    Map.entry("/api/auth/register/resend-otp", new RateLimitConfig(10, Duration.ofMinutes(5))),
+    Map.entry("/api/auth/invite/validate", new RateLimitConfig(30, Duration.ofMinutes(15))),
+    Map.entry("/api/auth/invite/accept", new RateLimitConfig(15, Duration.ofMinutes(15))),
+    Map.entry("/api/ai/trainer/generate-plan", new RateLimitConfig(10, Duration.ofMinutes(60))),
+    Map.entry("default", new RateLimitConfig(300, Duration.ofMinutes(1))),
+    Map.entry("upload", new RateLimitConfig(50, Duration.ofMinutes(5)))
   );
 
   public boolean isAllowed(String identifier, String endpoint, String clientIp) {
     RateLimitConfig config = getRateLimitConfig(endpoint);
+    String safeIdentifier = (identifier != null && !identifier.isBlank()) ? identifier : clientIp;
+    String routeScope = resolveRouteBucket(endpoint);
 
-    // Check both user-specific and IP-based limits
-    boolean userAllowed = checkRateLimit(RATE_LIMIT_PREFIX + identifier, config);
-    boolean ipAllowed = checkRateLimit(IP_RATE_LIMIT_PREFIX + clientIp, config);
+    // Check both user-specific and IP-based limits, scoped per route group
+    boolean userAllowed = checkRateLimit(RATE_LIMIT_PREFIX + routeScope + ":" + safeIdentifier, config);
+    boolean ipAllowed = checkRateLimit(IP_RATE_LIMIT_PREFIX + routeScope + ":" + clientIp, config);
 
     return userAllowed && ipAllowed;
   }
@@ -93,18 +101,35 @@ public class RateLimitingService {
     return RATE_LIMITS.get("default");
   }
 
+  public int getLimitForEndpoint(String endpoint) {
+    return getRateLimitConfig(endpoint).limit();
+  }
+
   public long getRemainingRequests(String identifier, String endpoint, String clientIp) {
     RateLimitConfig config = getRateLimitConfig(endpoint);
-    String key = RATE_LIMIT_PREFIX + identifier;
+    String safeIdentifier = (identifier != null && !identifier.isBlank()) ? identifier : clientIp;
+    String routeScope = resolveRouteBucket(endpoint);
+    long bucket = (System.currentTimeMillis() / 1000) / Math.max(1L, config.window().toSeconds());
+    String bucketKey = RATE_LIMIT_PREFIX + routeScope + ":" + safeIdentifier + ":" + bucket;
 
     try {
-      String current = stringRedisTemplate.opsForValue().get(key);
+      String current = stringRedisTemplate.opsForValue().get(bucketKey);
       if (current == null) return config.limit();
       return Math.max(0, config.limit() - Long.parseLong(current));
     } catch (Exception e) {
-      log.error("Failed to get remaining requests for key: {}", key, e);
-      return 0;
+      log.debug("Failed to get remaining requests for key: {}", bucketKey, e);
+      return config.limit();
     }
+  }
+
+  private String resolveRouteBucket(String endpoint) {
+    if (RATE_LIMITS.containsKey(endpoint)) {
+      return endpoint;
+    }
+    if (endpoint.contains("/upload")) {
+      return "upload";
+    }
+    return "default";
   }
 
   public record RateLimitConfig(int limit, Duration window) {}

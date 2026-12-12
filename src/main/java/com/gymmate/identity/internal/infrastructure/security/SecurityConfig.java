@@ -5,9 +5,12 @@ import com.gymmate.identity.internal.infrastructure.security.JwtAuthenticationFi
 import com.gymmate.shared.multitenancy.TenantFilter;
 import com.gymmate.shared.infrastructure.web.SecurityHeadersFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -39,9 +42,16 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final TenantFilter tenantFilter;
     private final SecurityHeadersFilter securityHeadersFilter;
+    private final Environment environment;
+
+    @Value("${springdoc.api-docs.enabled:false}")
+    private boolean apiDocsEnabled;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        boolean exposeDocsPublicly = apiDocsEnabled
+                && !environment.acceptsProfiles(Profiles.of("prod", "production"));
+
         http
                 // First filter in the chain (Spring Security 7 removed ChannelProcessingFilter),
                 // so security headers are set on every response, including rejected requests.
@@ -54,34 +64,39 @@ public class SecurityConfig {
                             response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType("application/json");
                             response.setCharacterEncoding("UTF-8");
-                            response.getWriter().write("{\"success\":false,\"message\":\"Unauthorized: " +
-                                    (authException.getMessage() != null ? authException.getMessage().replace("\"", "\\\"") : "Authentication required") +
-                                    "\",\"status\":401}");
+                            response.getWriter().write("{\"success\":false,\"message\":\"Unauthorized: Authentication required\",\"status\":401}");
                         })
                 )
-                .authorizeHttpRequests(auth -> auth
-                        // Deny sensitive paths
-                        .requestMatchers("/.git/**", "/.env", "/config/**").denyAll()
-                        // Public endpoints
-                        .requestMatchers(
-                                "/", "/error",
-                                "/api/auth/login",
-                                "/api/auth/register/**",
-                                "/api/auth/invite/**",
-                                "/api/auth/password-reset/**",
-                                "/api/auth/refresh",
-                                "/api/auth/email-status/**",
-                                "/api/gyms/city/**",
-                                "/api/users/register/gym-owner",
-                                "/api/webhooks/**",
-                                "/v3/api-docs/**", "/scalar.html",
-                                "/actuator/**", "/actuator/info")
-                        .permitAll()
-                        // Endpoints authorise on permissions (@PreAuthorize("hasAuthority(...)"),
-                        // granted per role in shared.security.RolePermissions). URL level only
-                        // separates public from authenticated, plus the platform admin area.
-                        .requestMatchers("/api/admin/**").hasAuthority("platform:admin")
-                        .anyRequest().authenticated())
+                .authorizeHttpRequests(auth -> {
+                    // Deny sensitive paths
+                    auth.requestMatchers("/.git/**", "/.env", "/config/**").denyAll()
+                            // Public endpoints
+                            .requestMatchers(
+                                    "/", "/error",
+                                    "/api/auth/login",
+                                    "/api/auth/register/**",
+                                    "/api/auth/invite/**",
+                                    "/api/auth/password-reset/**",
+                                    "/api/auth/refresh",
+                                    "/api/auth/email-status/**",
+                                    "/api/gyms/city/**",
+                                    "/api/users/register/gym-owner",
+                                    "/api/webhooks/**",
+                                    "/actuator/health",
+                                    "/actuator/health/**",
+                                    "/actuator/info")
+                            .permitAll();
+                    if (exposeDocsPublicly) {
+                        auth.requestMatchers("/v3/api-docs/**", "/scalar.html").permitAll();
+                    } else {
+                        auth.requestMatchers("/v3/api-docs/**", "/scalar.html").hasAuthority("platform:admin");
+                    }
+                    // Endpoints authorise on permissions (@PreAuthorize("hasAuthority(...)"),
+                    // granted per role in shared.security.RolePermissions). URL level only
+                    // separates public from authenticated, plus the platform admin area.
+                    auth.requestMatchers("/actuator/**", "/api/admin/**").hasAuthority("platform:admin")
+                            .anyRequest().authenticated();
+                })
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(tenantFilter, JwtAuthenticationFilter.class);

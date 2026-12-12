@@ -3,6 +3,7 @@ package com.gymmate.whitelabel.internal.application;
 import com.gymmate.whitelabel.internal.application.port.TenantMailSenders;
 import com.gymmate.whitelabel.internal.application.port.WhatsAppGateway;
 import com.gymmate.shared.exception.DomainException;
+import com.gymmate.shared.multitenancy.GymOwnershipChecker;
 import com.gymmate.whitelabel.internal.application.dto.WhitelabelSettingsRequest;
 import com.gymmate.whitelabel.internal.application.dto.WhitelabelSettingsResponse;
 import com.gymmate.whitelabel.internal.domain.WhatsAppProvider;
@@ -10,6 +11,7 @@ import com.gymmate.whitelabel.internal.domain.WhitelabelSettings;
 import com.gymmate.whitelabel.internal.application.port.WhitelabelSettingsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -28,6 +30,7 @@ public class WhitelabelSettingsService {
     private final WhitelabelEncryptionService encryptionService;
     private final TenantMailSenders mailSenderFactory;
     private final WhatsAppGateway whatsAppGateway;
+    private final ObjectProvider<GymOwnershipChecker> gymOwnershipCheckerProvider;
 
     /**
      * Get active whitelabel settings for tenant.
@@ -65,6 +68,7 @@ public class WhitelabelSettingsService {
      */
     @Transactional(readOnly = true)
     public WhitelabelSettingsResponse getGymSettingsResponse(UUID organisationId, UUID gymId) {
+        verifyGymBelongsToOrganisation(organisationId, gymId);
         Optional<WhitelabelSettings> settingsOpt = settingsRepository.findByOrganisationIdAndGymId(organisationId, gymId);
         if (settingsOpt.isEmpty()) {
             return getOrganisationSettingsResponse(organisationId);
@@ -101,6 +105,7 @@ public class WhitelabelSettingsService {
         if (gymId == null) {
             throw new DomainException("INVALID_GYM_ID", "Gym ID is required for gym-level settings");
         }
+        verifyGymBelongsToOrganisation(organisationId, gymId);
 
         WhitelabelSettings settings = settingsRepository.findByOrganisationIdAndGymId(organisationId, gymId)
                 .orElseGet(() -> {
@@ -128,6 +133,13 @@ public class WhitelabelSettingsService {
             String recipientPhoneNumber,
             String messageText) {
         whatsAppGateway.send(provider, phoneNumberId, apiKey, recipientPhoneNumber, messageText);
+    }
+
+    private void verifyGymBelongsToOrganisation(UUID organisationId, UUID gymId) {
+        GymOwnershipChecker checker = gymOwnershipCheckerProvider.getIfAvailable();
+        if (checker != null && !checker.belongsToOrganisation(gymId, organisationId)) {
+            throw new DomainException("UNAUTHORIZED_ACCESS", "The selected gym does not belong to your organisation");
+        }
     }
 
     private void updateSettingsFromRequest(WhitelabelSettings settings, WhitelabelSettingsRequest request) {
