@@ -636,6 +636,10 @@ class RefundRequestServiceTest {
                                         .createdAt(LocalDateTime.now().minusHours(1))
                                         .build();
 
+                        RefundRequestEntity request = createPendingRequest(requestId);
+                        when(tenantValidationService.requireCurrentTenantId()).thenReturn(organisationId);
+                        when(refundRequestRepository.findByIdAndOrganisationId(requestId, organisationId))
+                                        .thenReturn(Optional.of(request));
                         when(auditLogRepository.findByRefundRequestIdOrderByCreatedAtAsc(requestId))
                                         .thenReturn(List.of(log1, log2));
 
@@ -646,6 +650,19 @@ class RefundRequestServiceTest {
                         assertThat(auditTrail).hasSize(2);
                         assertThat(auditTrail.get(0).getAction()).isEqualTo("CREATED");
                         assertThat(auditTrail.get(1).getAction()).isEqualTo("APPROVED");
+                }
+
+                @Test
+                @DisplayName("Should reject audit trail lookup when refund request is outside tenant")
+                void getAuditTrail_RejectsMissingOrCrossTenantRequest() {
+                        UUID requestId = UUID.randomUUID();
+                        when(tenantValidationService.requireCurrentTenantId()).thenReturn(organisationId);
+                        when(refundRequestRepository.findByIdAndOrganisationId(requestId, organisationId))
+                                        .thenReturn(Optional.empty());
+
+                        assertThatThrownBy(() -> refundRequestService.getAuditTrail(requestId))
+                                        .isInstanceOf(com.gymmate.shared.exception.DomainException.class);
+                        verify(auditLogRepository, never()).findByRefundRequestIdOrderByCreatedAtAsc(any());
                 }
         }
 

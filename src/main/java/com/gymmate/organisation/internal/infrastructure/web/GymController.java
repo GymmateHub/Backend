@@ -12,6 +12,7 @@ import com.gymmate.organisation.internal.domain.Gym;
 import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.shared.security.CurrentUser;
+import com.gymmate.shared.security.Permission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -252,10 +253,10 @@ public class GymController {
     }
 
     /**
-     * Update gym subscription.
+     * Update gym subscription (platform administrators only).
      */
     @PutMapping("/{id}/subscription")
-    @PreAuthorize("hasAuthority('org:billing')")
+    @PreAuthorize("hasAuthority('platform:admin')")
     public ResponseEntity<ApiResponse<GymResponse>> updateSubscription(
             @PathVariable UUID id,
             @Valid @RequestBody SubscriptionUpdateRequest request) {
@@ -270,7 +271,14 @@ public class GymController {
     @PreAuthorize("hasAuthority('org:manage')")
     public ResponseEntity<ApiResponse<GymResponse>> updateBusinessSettings(
             @PathVariable UUID id,
-            @Valid @RequestBody BusinessSettingsUpdateRequest request) {
+            @Valid @RequestBody BusinessSettingsUpdateRequest request,
+            @AuthenticationPrincipal TenantAwareUserDetails caller) {
+        boolean isPlatformAdmin = caller != null && caller.getAuthorities().stream()
+                .anyMatch(a -> Permission.PLATFORM_ADMIN.authority().equals(a.getAuthority()));
+        if ((request.maxMembers() != null || request.featuresEnabled() != null) && !isPlatformAdmin) {
+            throw new AccessDeniedException("Only platform administrators may override plan limits or feature flags");
+        }
+
         Gym gym = gymService.updateBusinessSettings(
                 id,
                 request.timezone(),

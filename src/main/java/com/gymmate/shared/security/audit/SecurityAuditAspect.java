@@ -38,8 +38,9 @@ public class SecurityAuditAspect {
 
     Map<String, Object> metadata = new HashMap<>();
     metadata.put("method", joinPoint.getSignature().getName());
+    // Never serialize raw return values (e.g. LoginResponse containing JWT access/refresh tokens) into audit logs.
     if (result != null) {
-      metadata.put("result", result);
+      metadata.put("resultType", result.getClass().getSimpleName());
     }
 
     auditService.logSecurityEvent(
@@ -101,18 +102,6 @@ public class SecurityAuditAspect {
   }
 
   private String getClientIpAddress(HttpServletRequest request) {
-    if (request == null) return null;
-
-    String xForwardedFor = request.getHeader("X-Forwarded-For");
-    if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-      return xForwardedFor.split(",")[0].trim();
-    }
-
-    String xRealIp = request.getHeader("X-Real-IP");
-    if (xRealIp != null && !xRealIp.isEmpty()) {
-      return xRealIp;
-    }
-
-    return request.getRemoteAddr();
+    return request != null ? request.getRemoteAddr() : null;
   }
 }

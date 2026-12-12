@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -33,6 +34,7 @@ public class TenantFilter extends OncePerRequestFilter {
 
     private final ObjectMapper objectMapper;
     private final SecurityAuditService securityAuditService;
+    private final ObjectProvider<GymOwnershipChecker> gymOwnershipCheckerProvider;
 
     // Endpoints that don't require tenant context
     // BUG-033: "/api/users/register", "/api/users/verify-otp", "/api/users/resend-otp" were
@@ -90,14 +92,25 @@ public class TenantFilter extends OncePerRequestFilter {
                     TenantContext.setCurrentTenantId(organisationId);
 
                     // Gym context: the gym claim of the validated access token (carried on the
-                    // principal by the JWT filter), else the X-Gym-Id header
+                    // principal by the JWT filter), else the X-Gym-Id header (verified against org)
                     UUID gymId = userDetails.getGymId();
                     if (gymId == null) {
                         String gymHeader = request.getHeader("X-Gym-Id");
                         if (org.springframework.util.StringUtils.hasText(gymHeader)) {
                             try {
-                                gymId = UUID.fromString(gymHeader);
-                            } catch (IllegalArgumentException ignored) {}
+                                UUID requestedGymId = UUID.fromString(gymHeader.trim());
+                                GymOwnershipChecker checker = gymOwnershipCheckerProvider.getIfAvailable();
+                                if (checker != null && !checker.belongsToOrganisation(requestedGymId, organisationId)) {
+                                    log.warn("Cross-tenant X-Gym-Id {} rejected for organisation {}", requestedGymId, organisationId);
+                                    handleInvalidGymError(response);
+                                    return;
+                                }
+                                gymId = requestedGymId;
+                            } catch (IllegalArgumentException e) {
+                                log.warn("Malformed X-Gym-Id header rejected for organisation {}", organisationId);
+                                handleInvalidGymError(response);
+                                return;
+                            }
                         }
                     }
                     if (gymId != null) {
@@ -139,6 +152,13 @@ public class TenantFilter extends OncePerRequestFilter {
         objectMapper.writeValue(response.getWriter(), apiResponse);
     }
 
+    private void handleInvalidGymError(HttpServletResponse response) throws IOException {
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        ApiResponse<?> apiResponse = ApiResponse.error("The specified gym does not belong to your organisation");
+        objectMapper.writeValue(response.getWriter(), apiResponse);
+    }
+
     /**
      * A SUPER_ADMIN acts inside an organisation by sending {@value #ORGANISATION_OVERRIDE_HEADER}
      * (and optionally X-Gym-Id). Every such request is written to the security audit log.
@@ -166,7 +186,13 @@ public class TenantFilter extends OncePerRequestFilter {
         String gymHeader = request.getHeader("X-Gym-Id");
         if (org.springframework.util.StringUtils.hasText(gymHeader)) {
             try {
-                gymId = UUID.fromString(gymHeader.trim());
+                UUID candidateGymId = UUID.fromString(gymHeader.trim());
+                GymOwnershipChecker checker = gymOwnershipCheckerProvider.getIfAvailable();
+                if (checker == null || checker.belongsToOrganisation(candidateGymId, organisationId)) {
+                    gymId = candidateGymId;
+                } else {
+                    log.warn("Ignoring mismatched X-Gym-Id {} for SUPER_ADMIN override org {}", candidateGymId, organisationId);
+                }
             } catch (IllegalArgumentException ignored) {
                 // no gym context
             }

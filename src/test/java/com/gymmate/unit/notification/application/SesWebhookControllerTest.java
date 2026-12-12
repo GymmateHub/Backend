@@ -2,6 +2,7 @@ package com.gymmate.unit.notification.application;
 
 import com.gymmate.notification.internal.application.EmailSuppressionService;
 import com.gymmate.notification.internal.application.SesWebhookService;
+import com.gymmate.notification.internal.application.UnsubscribeTokenService;
 import com.gymmate.notification.internal.domain.SuppressionReason;
 import com.gymmate.notification.internal.infrastructure.web.SesWebhookController;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("SesWebhookController Unit Tests")
@@ -27,11 +29,13 @@ class SesWebhookControllerTest {
     @Mock
     private EmailSuppressionService suppressionService;
 
+    private UnsubscribeTokenService unsubscribeTokenService;
     private SesWebhookController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new SesWebhookController(sesWebhookService, suppressionService);
+        unsubscribeTokenService = new UnsubscribeTokenService("test-unsubscribe-secret-at-least-32-bytes!");
+        controller = new SesWebhookController(sesWebhookService, suppressionService, unsubscribeTokenService);
     }
 
     @Test
@@ -46,9 +50,10 @@ class SesWebhookControllerTest {
     }
 
     @Test
-    @DisplayName("Should process one-click unsubscribe and suppress email")
+    @DisplayName("Should process verified one-click unsubscribe and suppress email")
     void shouldHandleOneClickUnsubscribe() {
-        ResponseEntity<String> response = controller.handleOneClickUnsubscribe("unsub@example.com", "token123");
+        String token = unsubscribeTokenService.generateToken("unsub@example.com");
+        ResponseEntity<String> response = controller.handleOneClickUnsubscribe("unsub@example.com", token);
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         verify(suppressionService).suppressPermanent(
@@ -59,5 +64,23 @@ class SesWebhookControllerTest {
                 anyString(),
                 eq(null),
                 eq(null));
+    }
+
+    @Test
+    @DisplayName("Should reject one-click unsubscribe when token is invalid or missing")
+    void shouldRejectInvalidUnsubscribeToken() {
+        ResponseEntity<String> response = controller.handleOneClickUnsubscribe("victim@example.com", "forged");
+
+        assertThat(response.getStatusCode().value()).isEqualTo(403);
+        verifyNoInteractions(suppressionService);
+    }
+
+    @Test
+    @DisplayName("Should reject web unsubscribe when token is missing or invalid")
+    void shouldRejectInvalidWebUnsubscribe() {
+        ResponseEntity<String> response = controller.handleWebUnsubscribe("victim@example.com", null);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(403);
+        verifyNoInteractions(suppressionService);
     }
 }

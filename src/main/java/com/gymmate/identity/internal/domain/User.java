@@ -5,8 +5,10 @@ import com.gymmate.shared.constants.UserStatus;
 import com.gymmate.shared.domain.TenantEntity;
 import lombok.*;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.UUID;
 
 /**
@@ -77,6 +79,19 @@ public class User extends TenantEntity {
   private Integer loginAttempts = 0;
 
   private LocalDateTime lockedUntil;
+
+  private Instant credentialsChangedAt;
+
+  public void markCredentialsChanged() {
+    this.credentialsChangedAt = Instant.now();
+  }
+
+  public boolean isTokenIssuedBeforeCredentialChange(Date issuedAt) {
+    if (credentialsChangedAt == null || issuedAt == null) {
+      return false;
+    }
+    return issuedAt.toInstant().isBefore(credentialsChangedAt);
+  }
 
   public void updateLastLogin() {
     this.lastLoginAt = LocalDateTime.now();

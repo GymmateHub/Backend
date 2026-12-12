@@ -146,7 +146,7 @@ public class NewsletterTemplateService {
 
             Object value = variables.get(key);
             if (value != null) {
-                result = result.replace(placeholder, value.toString());
+                result = result.replace(placeholder, escapeHtml(value.toString()));
             }
         }
 
@@ -154,9 +154,38 @@ public class NewsletterTemplateService {
     }
 
     /**
-     * Render subject with variable substitution.
+     * Render subject with variable substitution (plain text, CR/LF stripped).
      */
     public String renderSubject(String subject, Map<String, Object> variables) {
-        return renderTemplate(subject, variables);
+        if (subject == null || variables == null || variables.isEmpty()) {
+            return subject != null ? subject.replace("\r", "").replace("\n", "") : null;
+        }
+        String result = subject;
+        Matcher matcher = PLACEHOLDER_PATTERN.matcher(subject);
+        while (matcher.find()) {
+            String placeholder = matcher.group(0);
+            String key = matcher.group(1);
+            Object value = variables.get(key);
+            if (value != null) {
+                result = result.replace(placeholder, value.toString());
+            }
+        }
+        return result.replace("\r", "").replace("\n", "");
+    }
+
+    private static String escapeHtml(String input) {
+        StringBuilder out = new StringBuilder(input.length());
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            switch (c) {
+                case '&' -> out.append("&amp;");
+                case '<' -> out.append("&lt;");
+                case '>' -> out.append("&gt;");
+                case '"' -> out.append("&quot;");
+                case '\'' -> out.append("&#39;");
+                default -> out.append(c);
+            }
+        }
+        return out.toString();
     }
 }

@@ -1,5 +1,7 @@
 package com.gymmate.identity.internal.application;
 
+import com.gymmate.identity.api.spi.GymDirectory;
+import com.gymmate.shared.constants.UserRole;
 import com.gymmate.shared.exception.InvalidTokenException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.identity.internal.application.dto.RefreshTokenRequest;
@@ -28,6 +30,7 @@ public class TokenRotationService {
   private final RedisTemplate<String, Object> redisTemplate;
   private final JwtService jwtService;
   private final UserRepository userRepository;
+  private final GymDirectory gymDirectory;
 
   private static final String REFRESH_TOKEN_FAMILY_PREFIX = "refresh_family:";
   private static final String USED_REFRESH_TOKEN_PREFIX = "used_refresh:";
@@ -38,19 +41,22 @@ public class TokenRotationService {
   public TokenResponse refreshTokenWithRotation(RefreshTokenRequest request) {
     String refreshToken = request.refreshToken();
 
-    // Check if refresh token was already used
-    if (isRefreshTokenUsed(refreshToken)) {
-      throw new InvalidTokenException("Refresh token has been used and cannot be used again");
-    }
-
-    // Validate refresh token
-    if (!jwtService.validateToken(refreshToken)) {
+    // Validate refresh token type, signature, and expiry
+    if (!jwtService.validateRefreshToken(refreshToken)) {
       throw new InvalidTokenException("Invalid refresh token");
     }
 
     // Extract user and family ID
     UUID userId = jwtService.extractUserId(refreshToken);
     String familyId = jwtService.extractClaim(refreshToken, claims -> claims.get("familyId", String.class));
+
+    // Check if refresh token was already used (reuse detection -> revoke entire family)
+    if (isRefreshTokenUsed(refreshToken)) {
+      if (familyId != null) {
+        redisTemplate.delete(REFRESH_TOKEN_FAMILY_PREFIX + familyId);
+      }
+      throw new InvalidTokenException("Refresh token has been used and cannot be used again");
+    }
 
     // If no family ID, this is first time rotation - create family
     if (familyId == null) {
@@ -64,16 +70,43 @@ public class TokenRotationService {
     // Mark current refresh token as used
     markRefreshTokenAsUsed(refreshToken);
 
-    // Get user and generate new tokens
+    // Get user and validate status/credential age
     User user = userRepository.findById(userId)
       .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
 
-    String newAccessToken = request.tenantId() != null
-      ? jwtService.generateTokenWithFamily(user, request.tenantId(), familyId)
-      : jwtService.generateTokenWithFamily(user, request.tenantId(), familyId);
+    if (!user.isActive() || user.isTokenIssuedBeforeCredentialChange(jwtService.extractIssuedAt(refreshToken))) {
+      redisTemplate.delete(REFRESH_TOKEN_FAMILY_PREFIX + familyId);
+      throw new InvalidTokenException("Refresh token is no longer valid");
+    }
+
+    UUID gymId = resolveValidatedGymId(user, request.tenantId());
+    String newAccessToken = jwtService.generateTokenWithFamily(user, gymId, familyId);
     String newRefreshToken = jwtService.generateRefreshTokenWithFamily(user, familyId);
 
     return new TokenResponse(newAccessToken, newRefreshToken);
+  }
+
+  private UUID resolveValidatedGymId(User user, UUID requestedGymId) {
+    if (requestedGymId == null) {
+      return user.getOrganisationId() != null
+          ? gymDirectory.findDefaultActiveGymId(user.getOrganisationId()).orElse(null)
+          : null;
+    }
+    if (user.getRole() == UserRole.SUPER_ADMIN) {
+      return requestedGymId;
+    }
+    if (user.getOrganisationId() == null) {
+      throw new InvalidTokenException("User is not associated with an organisation");
+    }
+    try {
+      GymDirectory.GymSummary gym = gymDirectory.getGymSummary(requestedGymId);
+      if (!user.getOrganisationId().equals(gym.organisationId())) {
+        throw new InvalidTokenException("Invalid gym context for user");
+      }
+      return requestedGymId;
+    } catch (ResourceNotFoundException e) {
+      throw new InvalidTokenException("Invalid gym context for user");
+    }
   }
 
   private void createRefreshTokenFamily(String familyId, UUID userId) {

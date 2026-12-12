@@ -135,11 +135,20 @@ public class MemberService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
 
-        // Verify gymId is provided
+        if (user.getRole() == com.gymmate.shared.constants.UserRole.SUPER_ADMIN) {
+            throw new DomainException("UNAUTHORIZED_ACCESS", "Cannot assign platform administrator to member");
+        }
+        UUID callerTenant = TenantContext.getCurrentTenantId();
+        if (callerTenant != null && (user.getOrganisationId() == null || !callerTenant.equals(user.getOrganisationId()))) {
+            throw new DomainException("UNAUTHORIZED_ACCESS", "User does not belong to your organisation");
+        }
+
+        // Verify gymId is provided and belongs to the user/caller organisation
         if (gymId == null) {
             throw new DomainException("GYM_ID_REQUIRED",
                     "Gym ID is required when creating a member");
         }
+        requireGymInOrganisation(gymId, callerTenant != null ? callerTenant : user.getOrganisationId());
 
         // Check if member profile already exists
         if (memberRepository.existsByUserId(userId)) {

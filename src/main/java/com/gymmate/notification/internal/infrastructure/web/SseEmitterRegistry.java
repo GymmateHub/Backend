@@ -241,7 +241,13 @@ public class SseEmitterRegistry implements RealtimeNotifier {
      * @param userId the user ID (as string)
      * @return configured SseEmitter
      */
+    private static final int MAX_EMAIL_STATUS_EMITTERS = 1000;
+
     public SseEmitter createEmailStatusEmitter(String userId) {
+        if (emailStatusEmitters.size() >= MAX_EMAIL_STATUS_EMITTERS && !emailStatusEmitters.containsKey(userId)) {
+            throw new IllegalStateException("Too many concurrent email status streams");
+        }
+
         // Complete any existing emitter for this user
         SseEmitter existing = emailStatusEmitters.remove(userId);
         if (existing != null) {

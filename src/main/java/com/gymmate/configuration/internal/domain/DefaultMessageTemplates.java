@@ -584,6 +584,22 @@ public final class DefaultMessageTemplates {
      * using values from {@code variables}. Missing variables resolve to an empty string.
      */
     public static String interpolate(String template, Map<String, Object> variables) {
+        return interpolateInternal(template, variables, false, java.util.Set.of());
+    }
+
+    /**
+     * HTML-safe interpolation for email HTML bodies: HTML-escapes variable values unless their
+     * key is explicitly listed in {@code rawHtmlKeys} (such as pre-formatted trusted link blocks).
+     */
+    public static String interpolateHtml(String template, Map<String, Object> variables, java.util.Set<String> rawHtmlKeys) {
+        return interpolateInternal(template, variables, true, rawHtmlKeys != null ? rawHtmlKeys : java.util.Set.of());
+    }
+
+    private static String interpolateInternal(
+            String template,
+            Map<String, Object> variables,
+            boolean escapeHtml,
+            java.util.Set<String> rawHtmlKeys) {
         if (template == null || template.isEmpty()) {
             return "";
         }
@@ -596,10 +612,29 @@ public final class DefaultMessageTemplates {
             String key = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
             Object val = variables.get(key);
             String replacement = val != null ? String.valueOf(val) : "";
+            if (escapeHtml && !rawHtmlKeys.contains(key)) {
+                replacement = escapeHtml(replacement);
+            }
             matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
         }
         matcher.appendTail(sb);
         return sb.toString();
+    }
+
+    private static String escapeHtml(String input) {
+        StringBuilder out = new StringBuilder(input.length());
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            switch (c) {
+                case '&' -> out.append("&amp;");
+                case '<' -> out.append("&lt;");
+                case '>' -> out.append("&gt;");
+                case '"' -> out.append("&quot;");
+                case '\'' -> out.append("&#39;");
+                default -> out.append(c);
+            }
+        }
+        return out.toString();
     }
 }
 

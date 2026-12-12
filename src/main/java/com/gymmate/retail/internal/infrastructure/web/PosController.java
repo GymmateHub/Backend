@@ -12,6 +12,8 @@ import com.gymmate.retail.internal.domain.Sale;
 import com.gymmate.retail.internal.domain.SaleStatus;
 import com.gymmate.retail.internal.domain.CashDrawer;
 import com.gymmate.shared.dto.ApiResponse;
+import com.gymmate.shared.security.CurrentUser;
+import com.gymmate.shared.security.TenantAwareUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -310,13 +312,6 @@ public class PosController {
     // ===== HELPER METHODS =====
 
     private UUID getStaffIdFromUser(UserDetails userDetails) {
-        if (userDetails == null) {
-            return null;
-        }
-        try {
-            return UUID.fromString(userDetails.getUsername());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return CurrentUser.principal().map(TenantAwareUserDetails::getUserId).orElse(null);
     }
 }

@@ -190,6 +190,61 @@ public class StripePaymentService {
     }
 
     /**
+     * Update (upgrade/downgrade) an organisation's Stripe subscription tier with proration.
+     * Requires Stripe to be configured and an active payment method / Stripe subscription.
+     */
+    @Transactional
+    public void updateStripeSubscriptionTier(UUID organisationId, SubscriptionTier newTier, boolean isUpgrade) {
+        validateStripeConfigured();
+
+        if (newTier.getStripePriceId() == null || newTier.getStripePriceId().isBlank()) {
+            throw new DomainException("STRIPE_PRICE_NOT_CONFIGURED",
+                    "Selected subscription tier does not have billing configured");
+        }
+
+        Subscription subscription = getSubscriptionByOrganisationId(organisationId);
+
+        if (subscription.getStripeSubscriptionId() == null) {
+            if (paymentMethodRepository.findByOrganisationId(organisationId).isEmpty()) {
+                throw new DomainException("PAYMENT_METHOD_REQUIRED",
+                        "Please add a payment method before changing subscription tiers");
+            }
+            createStripeSubscriptionForOrganisation(organisationId, newTier, false);
+            return;
+        }
+
+        try {
+            com.stripe.model.Subscription stripeSub = com.stripe.model.Subscription
+                    .retrieve(subscription.getStripeSubscriptionId());
+
+            String itemId = stripeSub.getItems().getData().stream()
+                    .findFirst()
+                    .map(com.stripe.model.SubscriptionItem::getId)
+                    .orElseThrow(() -> new DomainException("STRIPE_SUBSCRIPTION_INVALID",
+                            "Stripe subscription has no active line item"));
+
+            SubscriptionUpdateParams.Builder params = SubscriptionUpdateParams.builder()
+                    .addItem(SubscriptionUpdateParams.Item.builder()
+                            .setId(itemId)
+                            .setPrice(newTier.getStripePriceId())
+                            .build())
+                    .setProrationBehavior(SubscriptionUpdateParams.ProrationBehavior.CREATE_PRORATIONS);
+
+            if (isUpgrade) {
+                params.setPaymentBehavior(SubscriptionUpdateParams.PaymentBehavior.ERROR_IF_INCOMPLETE);
+            }
+
+            stripeSub.update(params.build());
+            log.info("Updated Stripe subscription {} for organisation {} to tier {}",
+                    subscription.getStripeSubscriptionId(), organisationId, newTier.getName());
+        } catch (StripeException e) {
+            log.error("Failed to update Stripe subscription for organisation {}: {}", organisationId, e.getMessage());
+            throw new DomainException("STRIPE_SUBSCRIPTION_UPDATE_FAILED",
+                    "Failed to process subscription tier change: " + e.getMessage());
+        }
+    }
+
+    /**
      * Get invoices for an organisation.
      */
     public List<InvoiceResponse> getInvoicesForOrganisation(UUID organisationId) {

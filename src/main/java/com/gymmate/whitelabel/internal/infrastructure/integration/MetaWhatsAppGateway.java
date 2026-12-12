@@ -14,20 +14,26 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** WhatsApp delivery through the Meta Cloud API (Graph API v18.0). */
 @Slf4j
 @Component
 class MetaWhatsAppGateway implements WhatsAppGateway {
 
+    private static final Pattern PHONE_NUMBER_ID_PATTERN = Pattern.compile("^\\d{5,30}$");
+
     private final RestTemplate restTemplate = new RestTemplate();
 
     @Override
     public void send(WhatsAppProvider provider, String phoneNumberId, String apiKey, String recipientPhoneNumber,
                      String messageText) {
+        if (phoneNumberId == null || !PHONE_NUMBER_ID_PATTERN.matcher(phoneNumberId.trim()).matches()) {
+            throw new DomainException("INVALID_WHATSAPP_CONFIG", "WhatsApp Phone Number ID must be numeric");
+        }
         try {
             String cleanPhone = recipientPhoneNumber.replaceAll("[^0-9]", "");
-            String url = "https://graph.facebook.com/v18.0/" + phoneNumberId + "/messages";
+            String url = "https://graph.facebook.com/v18.0/" + phoneNumberId.trim() + "/messages";
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);

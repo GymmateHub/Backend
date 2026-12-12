@@ -45,8 +45,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     // Add rate limit headers
     long remaining = rateLimitingService.getRemainingRequests(identifier, endpoint, clientIp);
+    int limit = rateLimitingService.getLimitForEndpoint(endpoint);
     response.setHeader("X-RateLimit-Remaining", String.valueOf(remaining));
-    response.setHeader("X-RateLimit-Limit", "100");
+    response.setHeader("X-RateLimit-Limit", String.valueOf(limit));
 
     filterChain.doFilter(request, response);
   }
@@ -61,15 +62,15 @@ public class RateLimitingFilter extends OncePerRequestFilter {
   }
 
   private String getIdentifier(HttpServletRequest request) {
-    // Try to get user ID from JWT
+    // Try to get user ID from a valid access JWT
     String authHeader = request.getHeader("Authorization");
     if (authHeader != null && authHeader.startsWith("Bearer ")) {
-      try {
-        String token = authHeader.substring(7);
-        // Extract user ID from token (simplified)
-        return extractUserIdFromToken(token);
-      } catch (Exception e) {
-        log.debug("Failed to extract user ID from token");
+      String token = authHeader.substring(7);
+      if (jwtService.validateAccessToken(token)) {
+        String userId = extractUserIdFromToken(token);
+        if (userId != null) {
+          return userId;
+        }
       }
     }
 
@@ -78,16 +79,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
   }
 
   private String getClientIpAddress(HttpServletRequest request) {
-    String xForwardedFor = request.getHeader("X-Forwarded-For");
-    if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-      return xForwardedFor.split(",")[0].trim();
-    }
-
-    String xRealIp = request.getHeader("X-Real-IP");
-    if (xRealIp != null && !xRealIp.isEmpty()) {
-      return xRealIp;
-    }
-
+    // Rely on request.getRemoteAddr() (populated from trusted proxies when server.forward-headers-strategy=framework)
     return request.getRemoteAddr();
   }
 

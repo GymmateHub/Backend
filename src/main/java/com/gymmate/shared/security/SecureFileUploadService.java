@@ -129,31 +129,39 @@ public class SecureFileUploadService {
   }
 
   private boolean validateFileContent(byte[] content, String declaredMimeType) {
-    // Magic byte validation
-    if (content.length < 4) return false;
+    if (content == null || content.length < 4 || declaredMimeType == null) {
+      return false;
+    }
 
     String actualMimeType = detectMimeTypeFromBytes(content);
-    return actualMimeType.equals(declaredMimeType);
+    if ("image/jpg".equalsIgnoreCase(declaredMimeType)) {
+      return "image/jpeg".equals(actualMimeType);
+    }
+    return actualMimeType.equalsIgnoreCase(declaredMimeType);
   }
 
   private String detectMimeTypeFromBytes(byte[] content) {
-    // Simplified magic byte detection
     if (content.length >= 4) {
       // JPEG
-      if (content[0] == (byte)0xFF && content[1] == (byte)0xD8 && content[2] == (byte)0xFF) {
+      if (content[0] == (byte) 0xFF && content[1] == (byte) 0xD8 && content[2] == (byte) 0xFF) {
         return "image/jpeg";
       }
       // PNG
-      if (content[0] == (byte)0x89 && content[1] == 0x50 && content[2] == 0x4E && content[3] == 0x47) {
+      if (content[0] == (byte) 0x89 && content[1] == 0x50 && content[2] == 0x4E && content[3] == 0x47) {
         return "image/png";
       }
       // GIF
       if (content[0] == 0x47 && content[1] == 0x49 && content[2] == 0x46) {
         return "image/gif";
       }
+      // WebP (RIFF....WEBP)
+      if (content.length >= 12
+          && content[0] == 'R' && content[1] == 'I' && content[2] == 'F' && content[3] == 'F'
+          && content[8] == 'W' && content[9] == 'E' && content[10] == 'B' && content[11] == 'P') {
+        return "image/webp";
+      }
       // PDF
-      if (content.length >= 5 &&
-        new String(content, 0, 5).equals("%PDF-")) {
+      if (content.length >= 5 && new String(content, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) {
         return "application/pdf";
       }
     }
