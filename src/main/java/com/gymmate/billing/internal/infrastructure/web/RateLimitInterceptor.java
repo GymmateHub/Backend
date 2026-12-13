@@ -100,6 +100,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
                path.equals("/") ||
                path.startsWith("/api/auth/") ||
                path.startsWith("/auth/") ||
+               path.startsWith("/api/users/me") ||
+               path.startsWith("/api/notifications/unread") ||
                path.startsWith("/api/public/") ||
                path.startsWith("/public/");
     }

@@ -13,6 +13,7 @@ import com.gymmate.identity.api.UserQueryPort;
 import com.gymmate.organisation.api.spi.MembershipRevenueSource;
 import com.gymmate.organisation.api.spi.PlatformInvoiceRevenueSource;
 import com.gymmate.shared.constants.UserRole;
+import com.gymmate.shared.multitenancy.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +41,8 @@ public class GymService {
      * Register a new gym with the system.
      */
     @Transactional
-    public Gym registerGym(com.gymmate.organisation.internal.application.dto.GymRegistrationRequest request, UUID ownerId) {
+    public Gym registerGym(com.gymmate.organisation.internal.application.dto.GymRegistrationRequest request,
+            UUID ownerId) {
         // Validate that the owner exists and has the correct role
         UserQueryPort.UserOwnerSummary owner = userQueryPort.findOwnerSummaryById(ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", ownerId.toString()));
@@ -338,15 +340,11 @@ public class GymService {
      * by the user.
      */
     public GymAnalyticsResponse getOwnerAnalytics(UUID ownerId) {
-        // Validate owner exists
-        UserQueryPort.UserOwnerSummary owner = userQueryPort.findOwnerSummaryById(ownerId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", ownerId.toString()));
-
-        // Get all gyms owned by this user via their organisation
-        if (owner.organisationId() == null) {
+        UUID organisationId = resolveOrganisationId(ownerId);
+        if (organisationId == null) {
             throw new DomainException("NO_ORGANISATION", "User is not associated with an organisation");
         }
-        List<Gym> ownedGyms = gymRepository.findByOrganisationId(owner.organisationId());
+        List<Gym> ownedGyms = gymRepository.findByOrganisationId(organisationId);
 
         // Calculate total gyms
         int totalGyms = ownedGyms.size();
@@ -377,12 +375,10 @@ public class GymService {
         }
 
         // Count staff and trainers at organisation level
-        if (owner.organisationId() != null) {
-            totalStaff = (int) userQueryPort.countUsersByOrganisationAndRole(
-                    owner.organisationId(), UserRole.STAFF);
-            totalTrainers = (int) userQueryPort.countUsersByOrganisationAndRole(
-                    owner.organisationId(), UserRole.TRAINER);
-        }
+        totalStaff = (int) userQueryPort.countUsersByOrganisationAndRole(
+                organisationId, UserRole.STAFF);
+        totalTrainers = (int) userQueryPort.countUsersByOrganisationAndRole(
+                organisationId, UserRole.TRAINER);
 
         // Calculate average utilization across all gyms
         double avgUtilization = 0.0;
@@ -391,7 +387,8 @@ public class GymService {
         }
 
         // Calculate total revenue this month from member payments across all gyms
-        LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0)
+                .withNano(0);
         LocalDateTime monthEnd = monthStart.plusMonths(1);
         BigDecimal totalRevenue = BigDecimal.ZERO;
         for (Gym gym : ownedGyms) {
@@ -400,7 +397,7 @@ public class GymService {
         }
         // Add platform subscription invoice revenue for the organisation
         totalRevenue = totalRevenue.add(platformInvoiceRevenueSource.sumPaidAmountByOrganisationIdAndPeriod(
-                owner.organisationId(), monthStart, monthEnd));
+                organisationId, monthStart, monthEnd));
 
         return new GymAnalyticsResponse(
                 null,
@@ -427,11 +424,8 @@ public class GymService {
         // Get gym and verify ownership through organisation
         Gym gym = getGymById(gymId);
 
-        // Get the owner's organisation and verify the gym belongs to it
-        UserQueryPort.UserOwnerSummary owner = userQueryPort.findOwnerSummaryById(ownerId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", ownerId.toString()));
-
-        if (owner.organisationId() == null || !gym.getOrganisationId().equals(owner.organisationId())) {
+        UUID organisationId = resolveOrganisationId(ownerId);
+        if (organisationId == null || !gym.getOrganisationId().equals(organisationId)) {
             throw new DomainException("ACCESS_DENIED",
                     "You do not have permission to view analytics for this gym");
         }
@@ -455,7 +449,8 @@ public class GymService {
         }
 
         // Calculate revenue for this gym this month from member payments
-        LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0)
+                .withNano(0);
         LocalDateTime monthEnd = monthStart.plusMonths(1);
         BigDecimal gymRevenue = membershipRevenueSource.sumPaidAmountByGymIdAndPeriod(gymId, monthStart, monthEnd);
 
@@ -474,5 +469,15 @@ public class GymService {
                 (int) currentMembers,
                 maxMembers,
                 Math.round(utilization * 100.0) / 100.0);
+    }
+
+    private UUID resolveOrganisationId(UUID ownerId) {
+        UUID tenantId = TenantContext.getCurrentTenantId();
+        if (tenantId != null) {
+            return tenantId;
+        }
+        UserQueryPort.UserOwnerSummary owner = userQueryPort.findOwnerSummaryById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", ownerId.toString()));
+        return owner.organisationId();
     }
 }
