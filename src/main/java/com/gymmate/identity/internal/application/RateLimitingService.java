@@ -43,9 +43,16 @@ public class RateLimitingService {
     String safeIdentifier = (identifier != null && !identifier.isBlank()) ? identifier : clientIp;
     String routeScope = resolveRouteBucket(endpoint);
 
-    // Check both user-specific and IP-based limits, scoped per route group
-    boolean userAllowed = checkRateLimit(RATE_LIMIT_PREFIX + routeScope + ":" + safeIdentifier, config);
-    boolean ipAllowed = checkRateLimit(IP_RATE_LIMIT_PREFIX + routeScope + ":" + clientIp, config);
+    // Allow shared NAT headroom on unauthenticated /api/auth/login and default API traffic
+    // (per-user limits and per-account lockout still protect individual accounts).
+    boolean hasDistinctIdentifier = !safeIdentifier.equals(clientIp);
+    RateLimitConfig ipConfig = ("/api/auth/login".equals(endpoint) || "default".equals(routeScope))
+      ? new RateLimitConfig(config.limit() * 5, config.window())
+      : config;
+
+    boolean userAllowed = !hasDistinctIdentifier
+      || checkRateLimit(RATE_LIMIT_PREFIX + routeScope + ":" + safeIdentifier, config);
+    boolean ipAllowed = checkRateLimit(IP_RATE_LIMIT_PREFIX + routeScope + ":" + clientIp, ipConfig);
 
     return userAllowed && ipAllowed;
   }
