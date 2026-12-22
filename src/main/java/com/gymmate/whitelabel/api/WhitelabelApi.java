@@ -1,5 +1,6 @@
 package com.gymmate.whitelabel.api;
 
+import com.gymmate.whitelabel.api.dto.WhitelabelBrand;
 import com.gymmate.whitelabel.api.dto.WhitelabelProfile;
 import org.springframework.mail.javamail.JavaMailSender;
 
@@ -14,6 +15,13 @@ public interface WhitelabelApi {
 
     /** Gym-level settings when present, otherwise organisation-level settings. */
     Optional<WhitelabelProfile> findProfile(UUID organisationId, UUID gymId);
+
+    /**
+     * The brand members of the gym see, resolved field by field (the gym's value when set,
+     * otherwise the organisation's), exactly as {@code GET /api/whitelabel/brand} returns it.
+     * Every field is null when nothing is configured.
+     */
+    WhitelabelBrand findBrand(UUID organisationId, UUID gymId);
 
     /**
      * The tenant's SMTP sender when custom SMTP is enabled.

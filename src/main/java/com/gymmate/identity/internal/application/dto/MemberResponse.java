@@ -5,6 +5,7 @@ import com.gymmate.identity.internal.domain.User;
 import com.gymmate.shared.constants.MemberStatus;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -35,7 +36,11 @@ public record MemberResponse(
     // Waiver
     boolean waiverSigned,
     LocalDate waiverSignedDate,
-    boolean photoConsent
+    boolean photoConsent,
+    // App access: when the member last signed in (null: never), and whether they still have to
+    // replace a temporary password from the gym. Staff use these to offer "Send login details".
+    LocalDateTime lastLoginAt,
+    boolean passwordChangeRequired
 ) {
     public static MemberResponse fromEntity(Member member) {
         return fromEntity(member, null);
@@ -64,7 +69,9 @@ public record MemberResponse(
             member.getExperienceLevel(),
             member.isWaiverSigned(),
             member.getWaiverSignedDate(),
-            member.isPhotoConsent()
+            member.isPhotoConsent(),
+            user != null ? user.getLastLoginAt() : null,
+            user != null && user.isMustChangePassword()
         );
     }
 }

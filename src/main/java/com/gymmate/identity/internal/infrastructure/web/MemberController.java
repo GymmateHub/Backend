@@ -5,8 +5,10 @@ import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.shared.security.CurrentUser;
 import com.gymmate.identity.internal.application.dto.MemberCreateRequest;
+import com.gymmate.identity.internal.application.dto.MemberInviteResponse;
 import com.gymmate.identity.internal.application.dto.MemberResponse;
 import com.gymmate.identity.internal.application.dto.MemberUpdateRequest;
+import com.gymmate.identity.internal.application.MemberInviteService;
 import com.gymmate.identity.internal.application.MemberService;
 import com.gymmate.identity.api.spi.MemberLimitGuard;
 import com.gymmate.identity.internal.domain.Member;
@@ -40,6 +42,7 @@ import java.util.stream.Collectors;
 public class MemberController {
 
     private final MemberService memberService;
+    private final MemberInviteService memberInviteService;
     private final MemberRepository memberRepository;
     private final UserRepository userRepository;
     private final MemberLimitGuard limitService;
@@ -242,6 +245,23 @@ public class MemberController {
     /**
      * Update member emergency contact.
      */
+    /**
+     * Emails the member their sign-in email, a new temporary password and where to get the member
+     * app. Signing in with the temporary password makes the app ask for a new one before anything
+     * else. Only for members who haven't started using the app with their own password; an earlier
+     * temporary password stops working. At most once a minute per member.
+     */
+    @PostMapping("/{id}/invite")
+    @PreAuthorize("hasAuthority('members:manage')")
+    @Operation(summary = "Send app login details",
+            description = "Emails the member a temporary password and the member app's download link. "
+                    + "404 for a member of another organisation; 409 when the member already signs in with "
+                    + "their own password; 429 when details were sent less than a minute ago.")
+    public ResponseEntity<ApiResponse<MemberInviteResponse>> sendLoginDetails(@PathVariable UUID id) {
+        MemberInviteResponse sent = memberInviteService.sendLoginDetails(id);
+        return ResponseEntity.ok(ApiResponse.success(sent, "Login details sent to " + sent.email()));
+    }
+
     @PutMapping("/{id}/emergency-contact")
     @PreAuthorize("hasAuthority('members:manage')")
     public ResponseEntity<ApiResponse<MemberResponse>> updateEmergencyContact(

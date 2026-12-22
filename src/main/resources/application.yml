@@ -142,6 +142,22 @@ cors:
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
 
+  # The member app, linked from the login details email (POST /api/members/{id}/invite).
+  # download-url is one link for every phone (a store page or a deferred deep link that picks
+  # the store); when it is empty the email links ios-url and android-url, and when those are
+  # empty too it tells members to search the stores. Only https links are used.
+  member-app:
+    name: ${MEMBER_APP_NAME:GymMateHub}
+    download-url: ${MEMBER_APP_DOWNLOAD_URL:}
+    ios-url: ${MEMBER_APP_IOS_URL:}
+    android-url: ${MEMBER_APP_ANDROID_URL:}
+
+  # Temporary passwords emailed to members added by staff. Signing in with one returns a
+  # token valid for change-token-minutes to choose a new password, instead of a session.
+  member-invite:
+    temporary-password-days: ${MEMBER_TEMPORARY_PASSWORD_DAYS:7}
+    change-token-minutes: 15
+
   # Admin Credentials
   admin:
     email: ${APP_ADMIN_EMAIL:}

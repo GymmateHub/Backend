@@ -94,4 +94,10 @@ public class UserJpaEntity extends TenantJpaEntity {
 
     @Column(name = "credentials_changed_at")
     private Instant credentialsChangedAt;
+
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword = false;
+
+    @Column(name = "temporary_password_expires_at")
+    private Instant temporaryPasswordExpiresAt;
 }

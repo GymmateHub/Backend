@@ -48,6 +48,7 @@ import org.springframework.util.StringUtils;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.Date;
 import java.util.HexFormat;
 import java.util.List;
@@ -86,6 +87,10 @@ public class AuthenticationService {
 
     @Value("${app.frontend-url:}")
     private String frontendUrl;
+
+    /** How long the token from a temporary-password sign-in may be used to choose a new password. */
+    @Value("${app.member-invite.change-token-minutes:15}")
+    private int passwordChangeTokenMinutes;
 
     // ==================== AUTHENTICATION ====================
 
@@ -144,6 +149,21 @@ public class AuthenticationService {
                         user.getOrganisationId(),
                         null,
                         false);
+            }
+
+            // A temporary password from the gym (POST /api/members/{id}/invite) only lets the
+            // member choose their own. No tokens until they do, so nothing else can be reached
+            // with it; the sign-in isn't recorded as one either.
+            if (user.isMustChangePassword()) {
+                if (user.isTemporaryPasswordExpired(Instant.now())) {
+                    throw new DomainException("TEMPORARY_PASSWORD_EXPIRED",
+                            "Your temporary password has expired. Ask your gym to send new login details, "
+                                    + "or use Forgot password? to set a password.");
+                }
+                String changeToken = issueResetToken(user, passwordChangeTokenMinutes);
+                log.info("Temporary password used; password change required for user: {}", user.getId());
+                return LoginResponse.passwordChangeRequired(user.getId(), user.getEmail(), user.getFirstName(),
+                        user.getLastName(), user.getRole(), user.getOrganisationId(), changeToken);
             }
 
             UUID defaultGymId = resolveDefaultGymId(user);
@@ -214,12 +234,7 @@ public class AuthenticationService {
         }
         User user = userOpt.get();
 
-        resetTokenRepository.deleteByUser_Id(user.getId());
-
-        String rawToken = UUID.randomUUID().toString();
-        String tokenHash = sha256Hex(rawToken);
-        PasswordResetToken resetToken = PasswordResetToken.create(user, tokenHash, passwordResetExpirationMinutes);
-        resetTokenRepository.save(resetToken);
+        String rawToken = issueResetToken(user, passwordResetExpirationMinutes);
 
         String resetLink = String.format("%s/reset-password?token=%s", frontendUrl, rawToken);
         emailService.sendPasswordResetEmail(user.getEmail(), user.getFirstName(), resetLink);
@@ -248,6 +263,7 @@ public class AuthenticationService {
         String newHashedPassword = passwordService.encode(request.newPassword());
         user.setPasswordHash(newHashedPassword);
         user.markCredentialsChanged();
+        user.clearTemporaryPassword();
         userRepository.save(user);
 
         passwordPolicyService.addToPasswordHistory(user.getId(), newHashedPassword);
@@ -490,6 +506,7 @@ public class AuthenticationService {
         String newHashedPassword = passwordService.encode(newPassword);
         user.setPasswordHash(newHashedPassword);
         user.markCredentialsChanged();
+        user.clearTemporaryPassword();
         userRepository.save(user);
 
         // Add to password history
@@ -515,6 +532,17 @@ public class AuthenticationService {
         } catch (ResourceNotFoundException e) {
             throw new InvalidTokenException("Invalid gym context for user");
         }
+    }
+
+    /**
+     * Replaces any outstanding reset token of the user with a new one and returns the raw token
+     * (only its SHA-256 is stored). Used for reset links and for temporary-password sign-ins.
+     */
+    private String issueResetToken(User user, int expirationMinutes) {
+        resetTokenRepository.deleteByUser_Id(user.getId());
+        String rawToken = UUID.randomUUID().toString();
+        resetTokenRepository.save(PasswordResetToken.create(user, sha256Hex(rawToken), expirationMinutes));
+        return rawToken;
     }
 
     private static String sha256Hex(String value) {

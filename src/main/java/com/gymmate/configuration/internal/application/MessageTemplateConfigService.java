@@ -34,7 +34,9 @@ import java.util.regex.Pattern;
 @Transactional(readOnly = true)
 public class MessageTemplateConfigService implements MessageTemplateConfigApi {
 
-    private static final Set<String> TRUSTED_HTML_KEYS = Set.of("invoiceLinksHtml");
+    // Pre-built HTML blocks whose values the senders escape themselves; every other variable is escaped here.
+    private static final Set<String> TRUSTED_HTML_KEYS =
+            Set.of("invoiceLinksHtml", "memberAppLinksHtml", "gymLogoHtml", "gymContactHtml");
     private static final Pattern DANGEROUS_TAGS = Pattern.compile(
             "<\\s*(script|iframe|object|embed|form|meta|base)\\b[^>]*>.*?<\\s*/\\s*\\1\\s*>|<\\s*(script|iframe|object|embed|form|meta|base)\\b[^>]*/?>",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);

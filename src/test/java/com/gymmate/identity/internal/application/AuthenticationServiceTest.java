@@ -197,4 +197,88 @@ class AuthenticationServiceTest {
         assertEquals("WEAK_PASSWORD", ex.getErrorCode());
         verify(userRepository, never()).save(any(User.class));
     }
+
+    // ---- temporary passwords from the gym ----
+
+    private User memberWithTemporaryPassword(java.time.Instant expiresAt) {
+        User user = User.builder().email("ada@example.com").firstName("Ada").lastName("Lovelace")
+                .role(com.gymmate.shared.constants.UserRole.MEMBER)
+                .status(com.gymmate.shared.constants.UserStatus.ACTIVE)
+                .emailVerified(true).passwordHash("temp-hash").build();
+        user.setId(UUID.randomUUID());
+        user.issueTemporaryPassword("temp-hash", expiresAt);
+        return user;
+    }
+
+    @Test
+    void authenticate_withTemporaryPassword_returnsAChangeTokenAndNoSession() {
+        org.springframework.test.util.ReflectionTestUtils.setField(authenticationService, "passwordChangeTokenMinutes", 15);
+        User user = memberWithTemporaryPassword(java.time.Instant.now().plusSeconds(3600));
+        when(userRepository.findByEmail("ada@example.com")).thenReturn(java.util.Optional.of(user));
+
+        var response = authenticationService.authenticate(
+                new com.gymmate.identity.internal.application.dto.LoginRequest("ada@example.com", "k7mpq-x4r9t-czw2h"));
+
+        assertTrue(response.passwordChangeRequired());
+        assertNull(response.accessToken());
+        assertNull(response.refreshToken());
+        assertNull(response.gymId());
+        assertNotNull(response.passwordChangeToken());
+        var saved = org.mockito.ArgumentCaptor.forClass(com.gymmate.identity.internal.domain.PasswordResetToken.class);
+        verify(resetTokenRepository).deleteByUser_Id(user.getId());
+        verify(resetTokenRepository).save(saved.capture());
+        // Only the hash is stored, and it is short-lived.
+        assertNotEquals(response.passwordChangeToken(), saved.getValue().getToken());
+        assertEquals(64, saved.getValue().getToken().length());
+        assertTrue(saved.getValue().getExpiryDate().isBefore(java.time.LocalDateTime.now().plusMinutes(16)));
+        verify(jwtService, never()).generateToken(any(User.class));
+        verify(jwtService, never()).generateToken(any(User.class), any());
+        verify(jwtService, never()).generateRefreshToken(any(User.class));
+        verify(userService, never()).recordLogin(any());
+    }
+
+    @Test
+    void authenticate_withExpiredTemporaryPassword_isRefusedWithAClearMessage() {
+        User user = memberWithTemporaryPassword(java.time.Instant.now().minusSeconds(60));
+        when(userRepository.findByEmail("ada@example.com")).thenReturn(java.util.Optional.of(user));
+
+        DomainException ex = assertThrows(DomainException.class, () -> authenticationService.authenticate(
+                new com.gymmate.identity.internal.application.dto.LoginRequest("ada@example.com", "k7mpq-x4r9t-czw2h")));
+
+        assertEquals("TEMPORARY_PASSWORD_EXPIRED", ex.getErrorCode());
+        verify(resetTokenRepository, never()).save(any());
+        verify(jwtService, never()).generateRefreshToken(any(User.class));
+    }
+
+    @Test
+    void confirmPasswordReset_endsTheTemporaryPassword() {
+        User user = memberWithTemporaryPassword(java.time.Instant.now().plusSeconds(3600));
+        var resetToken = com.gymmate.identity.internal.domain.PasswordResetToken.create(user, "hashed", 15);
+        when(resetTokenRepository.findByToken(anyString())).thenReturn(java.util.Optional.of(resetToken));
+        when(passwordPolicyService.validatePassword("Kettle!Bell#2026swing", user.getId()))
+                .thenReturn(new PasswordPolicyService.PasswordValidationResult(true, List.of()));
+        when(passwordService.encode("Kettle!Bell#2026swing")).thenReturn("own-hash");
+
+        authenticationService.confirmPasswordReset(
+                new com.gymmate.identity.internal.application.dto.PasswordResetConfirmRequest("raw", "Kettle!Bell#2026swing"));
+
+        assertFalse(user.isMustChangePassword());
+        assertNull(user.getTemporaryPasswordExpiresAt());
+        assertEquals("own-hash", user.getPasswordHash());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void changePassword_endsTheTemporaryPassword() {
+        User user = memberWithTemporaryPassword(java.time.Instant.now().plusSeconds(3600));
+        when(userRepository.findById(user.getId())).thenReturn(java.util.Optional.of(user));
+        when(passwordService.matches("k7mpq-x4r9t-czw2h", "temp-hash")).thenReturn(true);
+        when(passwordPolicyService.validatePassword("Kettle!Bell#2026swing", user.getId()))
+                .thenReturn(new PasswordPolicyService.PasswordValidationResult(true, List.of()));
+        when(passwordService.encode("Kettle!Bell#2026swing")).thenReturn("own-hash");
+
+        authenticationService.changePassword(user.getId(), "k7mpq-x4r9t-czw2h", "Kettle!Bell#2026swing");
+
+        assertFalse(user.isMustChangePassword());
+    }
 }

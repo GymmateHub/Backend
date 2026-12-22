@@ -288,6 +288,7 @@ POST /api/leads
 POST /api/leads/{id}/convert
 POST /api/members
 POST /api/members/refunds/request
+POST /api/members/{id}/invite
 POST /api/membership-plans
 POST /api/memberships/payments/methods
 POST /api/memberships/payments/{membershipId}/cancel
