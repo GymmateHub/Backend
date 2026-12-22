@@ -7,7 +7,7 @@ spring:
     host: ${MAIL_HOST:live.smtp.mailtrap.io}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:api}
-    password: ${MAIL_PASSWORD:}
+    password: ${MAIL_PASSWORD:${MAILTRAP_API_TOKEN:}}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -17,6 +17,7 @@ spring:
             enable: true
             required: true
           ssl:
+            enable: false
             trust: ${MAIL_HOST:live.smtp.mailtrap.io}
           # Without timeouts an unreachable SMTP host blocks callers (and the mail health
           # indicator) indefinitely.
@@ -37,7 +38,7 @@ app:
     # Main transactional email (noreply)
     from:
       address: ${MAIL_FROM:noreply@gymmatehub.com}
-      name: GymMateHub
+      name: ${MAIL_FROM_NAME:GymMateHub}
 
     # Support team email
     support:
@@ -67,16 +68,16 @@ app:
 # Environment-specific overrides
 # ============================================
 ---
-# Development - Uses Mailtrap by default for local testing
+# Development - Falls back to default MAIL_* SMTP settings when MAILTRAP_* is unset
 spring:
   config:
     activate:
       on-profile: dev
   mail:
-    host: ${MAILTRAP_HOST:sandbox.smtp.mailtrap.io}
-    port: ${MAILTRAP_PORT:2525}
-    username: ${MAILTRAP_USERNAME:}
-    password: ${MAILTRAP_PASSWORD:}
+    host: ${MAILTRAP_HOST:${MAIL_HOST:live.smtp.mailtrap.io}}
+    port: ${MAILTRAP_PORT:${MAIL_PORT:587}}
+    username: ${MAILTRAP_USERNAME:${MAIL_USERNAME:api}}
+    password: ${MAILTRAP_PASSWORD:${MAIL_PASSWORD:}}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -86,6 +87,7 @@ spring:
             enable: true
             required: false
           ssl:
+            enable: false
             trust: "*"
         transport:
           protocol: smtp
@@ -107,7 +109,7 @@ spring:
     host: ${MAIL_HOST:${SES_SMTP_HOST:live.smtp.mailtrap.io}}
     port: ${MAIL_PORT:${SES_SMTP_PORT:587}}
     username: ${MAIL_USERNAME:${SES_SMTP_USERNAME:api}}
-    password: ${MAIL_PASSWORD:${SES_SMTP_PASSWORD:}}
+    password: ${MAIL_PASSWORD:${MAILTRAP_API_TOKEN:${SES_SMTP_PASSWORD:}}}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -117,6 +119,7 @@ spring:
             enable: true
             required: true
           ssl:
+            enable: false
             trust: ${MAIL_HOST:${SES_SMTP_HOST:live.smtp.mailtrap.io}}
           connectiontimeout: 5000
           timeout: 5000

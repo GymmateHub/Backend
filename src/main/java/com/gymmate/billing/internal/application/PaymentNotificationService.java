@@ -10,13 +10,10 @@ import com.gymmate.shared.multitenancy.TenantScope;
 import com.gymmate.billing.internal.domain.Subscription;
 import com.gymmate.identity.api.dto.UserSummary;
 import com.gymmate.identity.api.IdentityApi;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
+import com.gymmate.notification.api.EmailApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -36,17 +33,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentNotificationService {
 
-    private final JavaMailSender emailSender;
+    private final EmailApi emailService;
     private final GymPaymentAccountPort gymAccounts;
     private final OrganisationBillingInfoProvider organisationBillingInfoProvider;
     private final IdentityApi identityApi;
     private final MessageTemplateConfigApi messageTemplateConfigApi;
-
-    @Value("${spring.mail.from:noreply@gymmatehub.com}")
-    private String fromEmail;
-
-    @Value("${app.email.configuration-set:}")
-    private String configurationSet;
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -293,23 +284,13 @@ public class PaymentNotificationService {
     }
 
     private void sendEmail(String to, String subject, String htmlContent) {
+        if (to == null || to.isBlank()) {
+            log.warn("Cannot send payment notification email with blank recipient for subject: {}", subject);
+            return;
+        }
         try {
-            MimeMessage message = emailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setFrom(fromEmail);
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(htmlContent, true);
-
-            if (org.springframework.util.StringUtils.hasText(configurationSet)) {
-                message.setHeader("X-SES-CONFIGURATION-SET", configurationSet);
-                message.setHeader("X-SES-MESSAGE-TAGS", "app=gymmatehub,type=payment");
-            }
-            message.setHeader("X-SES-TENANT", "gymmatehub");
-
-            emailSender.send(message);
-        } catch (MessagingException e) {
+            emailService.sendHtmlEmail(to, subject, htmlContent);
+        } catch (Exception e) {
             log.error("Failed to send email to {}: {}", to, e.getMessage());
         }
     }

@@ -23,13 +23,24 @@ public class MailConfigDebugger {
   @Value("${spring.mail.port:0}")
   private int mailPort;
 
+  @Value("${app.email.from.address:NOT_SET}")
+  private String fromAddress;
+
+  @Value("${spring.mail.properties.mail.smtp.starttls.enable:false}")
+  private boolean startTlsEnabled;
+
+  @Value("${spring.mail.properties.mail.smtp.ssl.enable:false}")
+  private boolean sslEnabled;
+
   @PostConstruct
   public void logMailConfig() {
     log.info("=================================================");
     log.info("MAIL CONFIGURATION DEBUG (dev)");
     log.info("=================================================");
-    log.info("Host: {}", mailHost);
-    log.info("Port: {}", mailPort);
+    log.info("SMTP Host: {}", mailHost);
+    log.info("SMTP Port: {}", mailPort);
+    log.info("From address: {}", fromAddress);
+    log.info("STARTTLS enabled: {}, SSL enabled: {}", startTlsEnabled, sslEnabled);
     log.info("Username configured: {}", !"NOT_SET".equals(mailUsername));
     log.info("Password configured: {}", !"NOT_SET".equals(mailPassword) && !mailPassword.isBlank());
     log.info("=================================================");

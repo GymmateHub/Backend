@@ -25,6 +25,7 @@ import org.thymeleaf.context.Context;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -94,6 +95,12 @@ public class EmailService implements EmailApi {
     @Value("${spring.mail.from:noreply@gymmatehub.com}")
     private String defaultFromEmail;
 
+    @Value("${app.email.from.name:GymMateHub}")
+    private String defaultFromName;
+
+    @Value("${spring.mail.host:}")
+    private String defaultMailHost;
+
     @Value("${app.email.configuration-set:}")
     private String configurationSet;
 
@@ -121,7 +128,7 @@ public class EmailService implements EmailApi {
                     : templateEngine.process("password-reset", context);
             sendEmailInternal(to, subject, emailContent);
             log.info("Password reset email sent to: {}", to);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             log.error("Failed to send password reset email to: {}", to, e);
             throw new RuntimeException("Failed to send password reset email", e);
         }
@@ -192,7 +199,7 @@ public class EmailService implements EmailApi {
                     : templateEngine.process("welcome", context);
             sendEmailInternal(to, subject, emailContent);
             log.info("Welcome email sent to: {}", to);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             log.error("Failed to send welcome email to: {}", to, e);
             log.warn("Continuing despite welcome email failure");
         }
@@ -204,8 +211,22 @@ public class EmailService implements EmailApi {
         try {
             sendEmailInternal(to, subject, htmlBody);
             log.info("HTML email sent to: {} with subject: {}", to, subject);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             log.error("Failed to send HTML email to: {}", to, e);
+            throw new RuntimeException("Failed to send HTML email", e);
+        }
+    }
+
+    /**
+     * Synchronous HTML email send for callers already executing inside an async job
+     * (such as campaign broadcasts) that need delivery failure feedback.
+     */
+    public void sendHtmlEmailSync(String to, String subject, String htmlBody) {
+        try {
+            sendEmailInternal(to, subject, htmlBody);
+            log.info("HTML email sent synchronously to: {} with subject: {}", to, subject);
+        } catch (Exception e) {
+            log.error("Failed to send synchronous HTML email to: {}", to, e);
             throw new RuntimeException("Failed to send HTML email", e);
         }
     }
@@ -325,11 +346,12 @@ public class EmailService implements EmailApi {
     }
 
     @Async
+    @Override
     public void sendMarketingHtmlEmail(String to, String subject, String htmlBody, String unsubscribeUrl) {
         try {
             sendEmailInternal(to, subject, htmlBody, unsubscribeUrl);
             log.info("Marketing HTML email sent to: {} with subject: {}", to, subject);
-        } catch (MessagingException e) {
+        } catch (Exception e) {
             log.error("Failed to send marketing HTML email to: {}", to, e);
             throw new RuntimeException("Failed to send marketing HTML email", e);
         }
@@ -374,23 +396,26 @@ public class EmailService implements EmailApi {
             // fall back to the system default sender instead of failing the request.
             // BUG-001.
             mailSender = defaultMailSender;
-            from = defaultFromEmail;
+            from = formatDefaultFrom(defaultFromEmail, defaultFromName);
         }
+
+        String safeSubject = stripCrLf(subject);
+        String safeContent = content != null ? content : "";
+        boolean includeLogo = safeContent.contains("cid:" + LOGO_CONTENT_ID);
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
         helper.setFrom(from);
         helper.setTo(to);
-        helper.setSubject(stripCrLf(subject));
-        helper.setText(content, true);
-        if (content.contains("cid:" + LOGO_CONTENT_ID)) {
+        helper.setSubject(safeSubject);
+        helper.setText(safeContent, true);
+        if (includeLogo) {
             helper.addInline(LOGO_CONTENT_ID, LOGO, "image/png"); // after setText, as Spring requires
         }
 
-        // Attach AWS SES Tenant, Configuration Set, and tag headers when using system
-        // sender
-        if (mailSender == defaultMailSender) {
+        // Attach AWS SES Tenant, Configuration Set, and tag headers when sending through AWS SES SMTP
+        if (mailSender == defaultMailSender && isAwsSesHost(defaultMailHost)) {
             String sesTenant = sesTenantResolver.resolveTenant(organisationId, gymId);
             if (StringUtils.hasText(sesTenant)) {
                 message.setHeader("X-SES-TENANT", sesTenant);
@@ -414,6 +439,17 @@ public class EmailService implements EmailApi {
         }
 
         mailSender.send(message);
+    }
+
+    private static String formatDefaultFrom(String email, String name) {
+        if (!StringUtils.hasText(name) || !StringUtils.hasText(email) || email.contains("<")) {
+            return email;
+        }
+        return stripCrLf(name).trim() + " <" + email.trim() + ">";
+    }
+
+    private static boolean isAwsSesHost(String host) {
+        return StringUtils.hasText(host) && host.toLowerCase(Locale.ROOT).contains("amazonaws.com");
     }
 
     private static String stripCrLf(String value) {

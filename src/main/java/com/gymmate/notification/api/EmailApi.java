@@ -18,6 +18,10 @@ public interface EmailApi {
 
     void sendHtmlEmail(String to, String subject, String htmlBody);
 
+    default void sendMarketingHtmlEmail(String to, String subject, String htmlBody, String unsubscribeUrl) {
+        sendHtmlEmail(to, subject, htmlBody);
+    }
+
     void sendSubscriptionRenewalEmail(String to, String organisationName, String planName,
                                       LocalDate renewalDate, BigDecimal amount);
 
