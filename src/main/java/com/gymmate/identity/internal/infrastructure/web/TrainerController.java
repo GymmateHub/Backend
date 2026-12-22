@@ -54,7 +54,8 @@ public class TrainerController {
 
     /**
      * The organisation's trainers as members see them: name, photo, bio, specializations,
-     * certifications and whether they take clients; nothing about pay or employment.
+     * certifications and whether they take clients. The staff-only reads below return pay and
+     * employment details and need members:view.
      */
     @GetMapping("/team")
     @PreAuthorize("hasAuthority('classes:view')")
@@ -67,7 +68,7 @@ public class TrainerController {
 
     @GetMapping("/{id}")
 
-    @PreAuthorize("hasAuthority('classes:view')")
+    @PreAuthorize("hasAuthority('members:view')")
     public ResponseEntity<ApiResponse<TrainerResponse>> getTrainerById(@PathVariable UUID id) {
         Trainer trainer = trainerService.findById(id);
         // Tenant isolation: findById bypasses Hibernate @Filter
@@ -83,7 +84,7 @@ public class TrainerController {
 
     @GetMapping("/user/{userId}")
 
-    @PreAuthorize("hasAuthority('classes:view')")
+    @PreAuthorize("hasAuthority('members:view')")
     public ResponseEntity<ApiResponse<TrainerResponse>> getTrainerByUserId(@PathVariable UUID userId) {
         Trainer trainer = trainerService.findByUserId(userId);
         // Tenant isolation: findByUserId may bypass Hibernate @Filter
@@ -99,7 +100,7 @@ public class TrainerController {
 
     @GetMapping
 
-    @PreAuthorize("hasAuthority('classes:view')")
+    @PreAuthorize("hasAuthority('members:view')")
     @Operation(summary = "Get all trainers", description = "Get all trainers in the current organisation")
     public ResponseEntity<ApiResponse<List<TrainerResponse>>> getAllTrainers(
             @AuthenticationPrincipal TenantAwareUserDetails userDetails) {
@@ -113,7 +114,7 @@ public class TrainerController {
 
     @GetMapping("/available")
 
-    @PreAuthorize("hasAuthority('classes:view')")
+    @PreAuthorize("hasAuthority('members:view')")
     @Operation(summary = "Get available trainers", description = "Get active trainers accepting clients in the current organisation")
     public ResponseEntity<ApiResponse<List<TrainerResponse>>> getAvailableTrainers(
             @AuthenticationPrincipal TenantAwareUserDetails userDetails) {

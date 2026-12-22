@@ -53,6 +53,20 @@ class RolePermissionsTest {
         assertThat(RolePermissions.of(UserRole.MEMBER)).containsExactlyInAnyOrder(SELF_SERVICE, PLANS_VIEW, CLASSES_VIEW);
     }
 
+    /**
+     * The staff trainer reads (GET /api/trainers, /{id}, /user/{userId}, /available) need
+     * members:view, members read the safe /api/trainers/team on classes:view: every role that
+     * reads classes, except members, must therefore also read members.
+     */
+    @Test
+    void everyRoleThatReadsClassesAlsoReadsMembers_exceptMembers() {
+        for (UserRole role : UserRole.values()) {
+            if (role == UserRole.MEMBER || !RolePermissions.of(role).contains(CLASSES_VIEW)) continue;
+            assertThat(RolePermissions.of(role)).as(role.name()).contains(MEMBERS_VIEW);
+        }
+        assertThat(RolePermissions.of(UserRole.MEMBER)).contains(CLASSES_VIEW).doesNotContain(MEMBERS_VIEW);
+    }
+
     @Test
     void superAdminHasThePlatformAndCanActInsideOrganisations() {
         assertThat(RolePermissions.of(UserRole.SUPER_ADMIN)).contains(PLATFORM_ADMIN, ORG_BILLING, STAFF_INVITE).doesNotContain(SELF_SERVICE);

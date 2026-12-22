@@ -28,8 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * GET /api/trainers/team (members read their gym's trainers without pay or employment details),
- * end to end against the real trainers and users tables.
+ * GET /api/trainers/team (members read their gym's trainers without pay or employment details)
+ * and the staff-only trainer reads, which now need members:view, end to end against the real
+ * trainers and users tables.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -191,6 +192,34 @@ class TrainerTeamIntegrationTest extends PostgresIntegrationTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/trainers/team'].get.summary").value("Get my gym's trainers"));
+    }
+
+    // ---- the staff trainer reads: members:view ----
+
+    @Test
+    void member_isForbiddenFromTheStaffTrainerReads() throws Exception {
+        for (String path : List.of("/api/trainers", "/api/trainers/available", "/api/trainers/" + zaraTrainerId,
+                "/api/trainers/user/" + zaraUserId)) {
+            String body = mockMvc.perform(as(member, get(path)))
+                    .andExpect(status().isForbidden())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(body).as(path).doesNotContain("hourlyRate", "commissionRate", "55.5");
+        }
+    }
+
+    @Test
+    void everyStaffRole_stillReadsTrainersWithPayDetails() throws Exception {
+        for (String role : List.of("GYM_OWNER", "MANAGER", "STAFF", "TRAINER")) {
+            User colleague = seedUser(orgId, role, "C", role, "ACTIVE", null);
+            mockMvc.perform(as(colleague, get("/api/trainers")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[?(@.id == '" + zaraTrainerId + "')].hourlyRate", contains(55.5)));
+            mockMvc.perform(as(colleague, get("/api/trainers/available"))).andExpect(status().isOk());
+            mockMvc.perform(as(colleague, get("/api/trainers/" + zaraTrainerId)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.commissionRate").value(12.75));
+            mockMvc.perform(as(colleague, get("/api/trainers/user/" + zaraUserId))).andExpect(status().isOk());
+        }
     }
 
     // ---- helpers ----
