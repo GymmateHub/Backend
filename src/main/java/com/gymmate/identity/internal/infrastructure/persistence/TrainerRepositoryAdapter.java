@@ -49,6 +49,11 @@ public class TrainerRepositoryAdapter extends JpaDomainRepositoryAdapter<Trainer
     }
 
     @Override
+    public List<Trainer> findActiveByOrganisationId(UUID organisationId) {
+        return this.<List<Trainer>>fromJpa(jpaRepository.findActiveByOrganisationId(organisationId));
+    }
+
+    @Override
     public List<Trainer> findActiveAndAcceptingClients() {
         return this.<List<Trainer>>fromJpa(jpaRepository.findActiveAndAcceptingClients());
     }

@@ -3,6 +3,7 @@ package com.gymmate.identity.internal.infrastructure.web;
 import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.shared.security.TenantAwareUserDetails;
+import com.gymmate.identity.internal.application.dto.TeamTrainerResponse;
 import com.gymmate.identity.internal.application.dto.TrainerCreateRequest;
 import com.gymmate.identity.internal.application.dto.TrainerResponse;
 import com.gymmate.identity.internal.application.dto.TrainerUpdateRequest;
@@ -49,6 +50,19 @@ public class TrainerController {
         TrainerResponse response = TrainerResponse.fromEntity(trainer);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(response, "Trainer created successfully"));
+    }
+
+    /**
+     * The organisation's trainers as members see them: name, photo, bio, specializations,
+     * certifications and whether they take clients; nothing about pay or employment.
+     */
+    @GetMapping("/team")
+    @PreAuthorize("hasAuthority('classes:view')")
+    @Operation(summary = "Get my gym's trainers",
+            description = "Active trainers of the caller's organisation, sorted by first then last name, with "
+                    + "only member-safe fields. id is the trainer id that class schedules reference as trainerId.")
+    public ResponseEntity<ApiResponse<List<TeamTrainerResponse>>> getTeam() {
+        return ResponseEntity.ok(ApiResponse.success(trainerService.findTeam(TenantContext.getCurrentTenantId())));
     }
 
     @GetMapping("/{id}")

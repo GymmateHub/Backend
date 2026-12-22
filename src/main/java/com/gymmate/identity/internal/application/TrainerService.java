@@ -1,6 +1,8 @@
 package com.gymmate.identity.internal.application;
 
+import com.gymmate.identity.internal.application.dto.TeamTrainerResponse;
 import com.gymmate.shared.constants.UserRole;
+import com.gymmate.shared.constants.UserStatus;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.shared.multitenancy.TenantContext;
@@ -14,7 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -24,6 +31,15 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class TrainerService {
+
+    /** Members' team list order: first name, then last name (case-insensitive, missing last). */
+    private static final Comparator<String> NAME_ORDER =
+            Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER);
+
+    private static final Comparator<TeamTrainerResponse> TEAM_ORDER =
+            Comparator.comparing(TeamTrainerResponse::firstName, NAME_ORDER)
+                    .thenComparing(TeamTrainerResponse::lastName, NAME_ORDER)
+                    .thenComparing(TeamTrainerResponse::id);
 
     private final TrainerRepository trainerRepository;
     private final UserRepository userRepository;
@@ -155,6 +171,52 @@ public class TrainerService {
      */
     public List<Trainer> findActiveAndAcceptingClients(UUID organisationId) {
         return trainerRepository.findActiveAndAcceptingClientsByOrganisationId(organisationId);
+    }
+
+    /**
+     * The organisation's team as members see it: active trainers whose user account is active,
+     * sorted by first name then last name, with only the fields in {@link TeamTrainerResponse}.
+     * Without an organisation (a platform admin outside one) the team is empty.
+     */
+    public List<TeamTrainerResponse> findTeam(UUID organisationId) {
+        if (organisationId == null) {
+            return List.of();
+        }
+        List<Trainer> trainers = trainerRepository.findActiveByOrganisationId(organisationId);
+        Map<UUID, User> users = new HashMap<>();
+        for (User user : userRepository.findAllById(trainers.stream().map(Trainer::getUserId).toList())) {
+            users.put(user.getId(), user);
+        }
+        return trainers.stream()
+                .filter(trainer -> isActiveColleague(users.get(trainer.getUserId()), organisationId))
+                .map(trainer -> toTeamResponse(trainer, users.get(trainer.getUserId())))
+                .sorted(TEAM_ORDER)
+                .toList();
+    }
+
+    private static boolean isActiveColleague(User user, UUID organisationId) {
+        return user != null
+                && user.getStatus() == UserStatus.ACTIVE
+                && organisationId.equals(user.getOrganisationId());
+    }
+
+    private static TeamTrainerResponse toTeamResponse(Trainer trainer, User user) {
+        List<String> specializations = trainer.getSpecializations() == null
+                ? List.of()
+                : Arrays.stream(trainer.getSpecializations())
+                        .filter(Objects::nonNull)
+                        .map(String::strip)
+                        .filter(value -> !value.isEmpty())
+                        .toList();
+        return new TeamTrainerResponse(
+                trainer.getId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getProfilePhotoUrl(),
+                trainer.getBio(),
+                specializations,
+                TrainerCertifications.displayNames(trainer.getCertifications()),
+                trainer.isAcceptingClients());
     }
 
     /**

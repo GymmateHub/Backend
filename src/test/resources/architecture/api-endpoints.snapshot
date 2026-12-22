@@ -197,6 +197,7 @@ GET /api/subscriptions/usage/current
 GET /api/subscriptions/usage/history
 GET /api/trainers
 GET /api/trainers/available
+GET /api/trainers/team
 GET /api/trainers/user/{userId}
 GET /api/trainers/{id}
 GET /api/users
