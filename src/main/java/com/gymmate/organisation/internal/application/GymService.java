@@ -325,6 +325,17 @@ public class GymService {
     }
 
     /**
+     * Replace the gym's photo gallery. The gym must be visible to the caller's organisation
+     * (another organisation's gym is not found), like every other gym write.
+     */
+    @Transactional
+    public Gym updateGallery(UUID id, List<String> galleryUrls) {
+        Gym gym = getGymById(id);
+        gym.replaceGallery(galleryUrls);
+        return gymRepository.save(gym);
+    }
+
+    /**
      * Update gym website.
      */
     @Transactional

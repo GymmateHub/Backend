@@ -12,6 +12,9 @@ import lombok.NoArgsConstructor;
 import com.gymmate.shared.domain.Strings;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -59,6 +62,10 @@ public class Gym extends TenantEntity {
   private String website;
 
   private String logoUrl;
+
+  /** Photo gallery image URLs, in display order; never null. See {@link GymGallery}. */
+  @Builder.Default
+  private String[] galleryUrls = new String[0];
 
   // Business settings
   @Builder.Default
@@ -131,6 +138,7 @@ public class Gym extends TenantEntity {
     this.stripePayoutsEnabled = false;
     this.stripeDetailsSubmitted = false;
     this.featuresEnabled = "[]";
+    this.galleryUrls = new String[0];
     this.onboardingCompleted = false;
   }
 
@@ -176,6 +184,19 @@ public class Gym extends TenantEntity {
     this.state = state;
     this.country = country;
     this.postalCode = postalCode;
+  }
+
+  /**
+   * Replaces the photo gallery with {@code urls} (an empty list clears it), after
+   * {@link GymGallery#normalise} has trimmed, checked and de-duplicated them.
+   */
+  public void replaceGallery(List<String> urls) {
+    this.galleryUrls = GymGallery.normalise(urls).toArray(String[]::new);
+  }
+
+  /** The gallery image URLs in display order; empty when there are none. */
+  public List<String> galleryUrlList() {
+    return galleryUrls == null ? List.of() : Arrays.stream(galleryUrls).filter(Objects::nonNull).toList();
   }
 
   public void activate() {

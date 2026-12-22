@@ -4,10 +4,14 @@ import com.gymmate.organisation.internal.domain.Gym;
 import com.gymmate.shared.constants.GymStatus;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
  * DTO for gym responses as a record.
+ *
+ * @param galleryUrls photo gallery image URLs in display order; {@code []} when the gym has
+ *                    none, never null
  */
 public record GymResponse(
         UUID id,
@@ -25,7 +29,8 @@ public record GymResponse(
         String logoUrl,
         String currency,
         String timezone,
-        String businessHours) {
+        String businessHours,
+        List<String> galleryUrls) {
 
     public static GymResponse fromEntity(Gym gym) {
         AddressResponse addressResponse = null;
@@ -54,7 +59,8 @@ public record GymResponse(
                 gym.getLogoUrl(),
                 gym.getCurrency(),
                 gym.getTimezone(),
-                gym.getBusinessHours());
+                gym.getBusinessHours(),
+                gym.galleryUrlList());
     }
 
     public record AddressResponse(
