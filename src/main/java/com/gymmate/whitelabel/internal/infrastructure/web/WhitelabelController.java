@@ -1,5 +1,6 @@
 package com.gymmate.whitelabel.internal.infrastructure.web;
 
+import com.gymmate.whitelabel.internal.application.dto.BrandResponse;
 import com.gymmate.whitelabel.internal.application.dto.SmtpTestRequest;
 import com.gymmate.whitelabel.internal.application.dto.TestConnectionResponse;
 import com.gymmate.whitelabel.internal.application.dto.WhatsAppTestRequest;
@@ -37,6 +38,28 @@ public class WhitelabelController {
 
     private final WhitelabelSettingsService whitelabelSettingsService;
     private final DynamicMailSenderFactory mailSenderFactory;
+
+    /**
+     * The caller's brand, readable by any signed-in user of the organisation (members included),
+     * so clients can theme themselves after sign-in.
+     */
+    @GetMapping("/brand")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get my gym's brand", description = """
+            Brand of the caller's organisation and current gym (the access token's gym claim, \
+            else the X-Gym-Id header), for theming a client after sign-in. Any signed-in user \
+            may call it, members included.
+
+            Each field is the gym's value when set, otherwise the organisation's. Every field may \
+            be null, and when nothing is configured every field is null (still 200). Colours are \
+            uppercase #RRGGBB, or null when the stored value is not a hex colour. Contains no \
+            SMTP, WhatsApp, newsletter or credential settings.""")
+    public ResponseEntity<ApiResponse<BrandResponse>> getMyBrand(
+            @AuthenticationPrincipal TenantAwareUserDetails userDetails) {
+        UUID organisationId = requireOrganisationId(userDetails);
+        BrandResponse response = whitelabelSettingsService.getBrand(organisationId, TenantContext.getCurrentGymId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
 
     /**
      * Get Organisation Whitelabel settings.
