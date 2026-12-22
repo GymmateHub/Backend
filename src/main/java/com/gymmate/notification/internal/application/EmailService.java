@@ -91,6 +91,11 @@ public class EmailService implements EmailApi {
         }
     }
 
+    @Override
+    public boolean isUndeliverable(String email) {
+        return suppressionService.isSuppressed(email);
+    }
+
     @Async
     @Override
     public void sendOtpEmail(String to, String firstName, String otp, int validityMinutes, String userId) {
@@ -121,7 +126,10 @@ public class EmailService implements EmailApi {
             String emailContent = configured != null && configured.bodyCustomised() && StringUtils.hasText(configured.htmlBody())
                     ? configured.htmlBody()
                     : templateEngine.process("registration-otp", context);
-            sendEmailInternal(EmailType.OTP, to, subject, emailContent);
+            if (!sendEmailInternal(EmailType.OTP, to, subject, emailContent)) {
+                sseEmitterRegistry.sendEmailStatus(userId, "FAILED", "We can't deliver email to this address.");
+                return;
+            }
             log.info("OTP email sent successfully to: {}", to);
 
             sseEmitterRegistry.sendEmailStatus(userId, "SENT", "Verification email sent successfully");
@@ -314,15 +322,16 @@ public class EmailService implements EmailApi {
         }
     }
 
-    private void sendEmailInternal(EmailType type, String to, String subject, String content)
+    private boolean sendEmailInternal(EmailType type, String to, String subject, String content)
             throws MessagingException {
-        sendEmailInternal(type, to, subject, content, null);
+        return sendEmailInternal(type, to, subject, content, null);
     }
 
-    private void sendEmailInternal(EmailType type, String to, String subject, String content, String unsubscribeUrl)
+    /** @return false when the email was skipped because the recipient is suppressed */
+    private boolean sendEmailInternal(EmailType type, String to, String subject, String content, String unsubscribeUrl)
             throws MessagingException {
         if (isSuppressed(to, subject)) {
-            return;
+            return false;
         }
 
         UUID organisationId = TenantContext.getCurrentTenantId();
@@ -355,11 +364,12 @@ public class EmailService implements EmailApi {
             OutboundEmail email = new OutboundEmail(type, from, to, stripCrLf(subject), content, headers,
                     organisationId, gymId);
             tenantMailSender.send(MimeEmailComposer.compose(tenantMailSender, email));
-            return;
+            return true;
         }
 
         platformEmailSender.send(new OutboundEmail(type, defaultFromEmail, to, stripCrLf(subject), content, headers,
                 organisationId, gymId));
+        return true;
     }
 
     /** Deliverability check: emails to actively suppressed recipients are skipped. */

@@ -11,6 +11,12 @@ public interface EmailApi {
 
     void sendPasswordResetEmail(String to, String name, String resetLink);
 
+    /**
+     * Whether emails to this address are skipped because it bounced, complained or unsubscribed.
+     * Sending is asynchronous, so check this first when the user needs to know.
+     */
+    boolean isUndeliverable(String email);
+
     /** Sends the verification OTP and publishes its delivery status to the user's status stream. */
     void sendOtpEmail(String to, String firstName, String otp, int validityMinutes, String userId);
 

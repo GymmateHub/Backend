@@ -271,4 +271,16 @@ class ResendEmailRoutingTest {
         service.sendHtmlEmail("ada@example.com", "Invite", "<p>Join</p>");
         assertThat(requests).hasSize(1);
     }
+
+    @Test
+    @DisplayName("reports FAILED, not SENT, when the address is suppressed")
+    void suppressedOtpIsReported() {
+        when(suppressionService.isSuppressed("ada@example.com")).thenReturn(true);
+
+        sendOtp(emailService(API_KEY));
+
+        assertThat(requests).isEmpty();
+        verify(notifier).sendEmailStatus(eq("user-1"), eq("FAILED"), anyString());
+        verify(notifier, never()).sendEmailStatus(anyString(), eq("SENT"), anyString());
+    }
 }

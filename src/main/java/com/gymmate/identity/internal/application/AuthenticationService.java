@@ -126,6 +126,7 @@ public class AuthenticationService {
             // If email is not verified, send OTP
             if (!user.isEmailVerified()) {
                 log.debug("User login with unverified email: {} - Sending OTP", user.getEmail());
+                requireReachableForOtp(user);
 
                 String userId = user.getId().toString();
                 String otp = totpService.generateOtp(userId);
@@ -370,6 +371,14 @@ public class AuthenticationService {
 
     // ==================== OTP VERIFICATION ====================
 
+    /** Codes to a suppressed address are never sent, so say so instead of leaving the user waiting. */
+    private void requireReachableForOtp(User user) {
+        if (emailService.isUndeliverable(user.getEmail())) {
+            throw new DomainException("EMAIL_UNDELIVERABLE",
+                    "We can't deliver email to this address, so we can't send your code. Please contact support.");
+        }
+    }
+
     public RegistrationResponse sendOtpForUser(User user) {
         log.debug("Sending OTP for user: {}", user.getEmail());
 
@@ -398,6 +407,8 @@ public class AuthenticationService {
         if (user.isEmailVerified()) {
             throw new BadRequestException("Email already verified.");
         }
+
+        requireReachableForOtp(user);
 
         if (!totpService.checkAndUpdateRateLimit(request.userId())) {
             long remainingSeconds = totpService.getRemainingRateLimitSeconds(request.userId());

@@ -13,9 +13,11 @@ import com.gymmate.identity.internal.domain.Member;
 import com.gymmate.identity.internal.domain.User;
 import com.gymmate.identity.internal.application.port.MemberRepository;
 import com.gymmate.identity.internal.application.port.UserRepository;
+import com.gymmate.notification.api.EmailApi;
 import com.gymmate.shared.constants.MemberStatus;
 import com.gymmate.shared.constants.UserRole;
 import com.gymmate.shared.constants.UserStatus;
+import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class IdentityApiService implements IdentityApi {
     private final MemberService memberService;
     private final JwtService jwtService;
     private final AuthenticationService authenticationService;
+    private final EmailApi emailApi;
     private final PasswordService passwordService;
 
     // ---- users ----
@@ -139,6 +142,11 @@ public class IdentityApiService implements IdentityApi {
     @Override
     @Transactional
     public UUID registerUser(NewUserRegistration registration) {
+        // The account can only be activated with an emailed code, so don't create one that can't get it.
+        if (emailApi.isUndeliverable(registration.email())) {
+            throw new DomainException("EMAIL_UNDELIVERABLE",
+                    "We can't deliver email to this address. Please use a different one.");
+        }
         authenticationService.validatePassword(registration.rawPassword());
 
         User user = User.builder()
