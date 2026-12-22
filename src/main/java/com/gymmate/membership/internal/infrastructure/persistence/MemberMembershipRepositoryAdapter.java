@@ -5,6 +5,7 @@ import com.gymmate.membership.internal.application.port.MemberMembershipReposito
 import com.gymmate.membership.internal.domain.MemberMembership;
 import com.gymmate.membership.internal.domain.MembershipStatus;
 import org.springframework.stereotype.Component;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +34,7 @@ public class MemberMembershipRepositoryAdapter extends JpaDomainRepositoryAdapte
 
     @Override
     public Optional<MemberMembership> findActiveMembershipByMemberId(UUID memberId) {
-        return this.<Optional<MemberMembership>>fromJpa(jpaRepository.findActiveMembershipByMemberId(memberId, LocalDateTime.now()));
+        return this.<Optional<MemberMembership>>fromJpa(jpaRepository.findActiveMembershipByMemberId(memberId, LocalDate.now()));
     }
 
     @Override
@@ -58,7 +59,7 @@ public class MemberMembershipRepositoryAdapter extends JpaDomainRepositoryAdapte
 
     @Override
     public List<MemberMembership> findExpiringMemberships(UUID gymId, LocalDateTime startDate, LocalDateTime endDate) {
-        return this.<List<MemberMembership>>fromJpa(jpaRepository.findExpiringMemberships(gymId, startDate, endDate));
+        return this.<List<MemberMembership>>fromJpa(jpaRepository.findExpiringMemberships(gymId, startDate.toLocalDate(), endDate.toLocalDate()));
     }
 
     @Override
@@ -83,12 +84,12 @@ public class MemberMembershipRepositoryAdapter extends JpaDomainRepositoryAdapte
 
     @Override
     public List<MemberMembership> findExpiredActiveMemberships(LocalDateTime today) {
-        return this.<List<MemberMembership>>fromJpa(jpaRepository.findExpiredActiveMemberships(today));
+        return this.<List<MemberMembership>>fromJpa(jpaRepository.findExpiredActiveMemberships(today.toLocalDate()));
     }
 
     @Override
     public List<MemberMembership> findAutoRenewExpiredMemberships(LocalDateTime today) {
-        return this.<List<MemberMembership>>fromJpa(jpaRepository.findAutoRenewExpiredMemberships(today));
+        return this.<List<MemberMembership>>fromJpa(jpaRepository.findAutoRenewExpiredMemberships(today.toLocalDate()));
     }
 
     @Override
@@ -98,7 +99,7 @@ public class MemberMembershipRepositoryAdapter extends JpaDomainRepositoryAdapte
 
     @Override
     public Optional<MemberMembership> findActiveMembershipByMemberId(UUID memberId, LocalDateTime now) {
-        return this.<Optional<MemberMembership>>fromJpa(jpaRepository.findActiveMembershipByMemberId(memberId, now));
+        return this.<Optional<MemberMembership>>fromJpa(jpaRepository.findActiveMembershipByMemberId(memberId, now.toLocalDate()));
     }
 
     @Override
@@ -118,6 +119,6 @@ public class MemberMembershipRepositoryAdapter extends JpaDomainRepositoryAdapte
 
     @Override
     public BigDecimal sumProjectedRevenueByGymIdAndDateRange(UUID gymId, LocalDateTime startDate, LocalDateTime endDate) {
-        return jpaRepository.sumProjectedRevenueByGymIdAndDateRange(gymId, startDate, endDate);
+        return jpaRepository.sumProjectedRevenueByGymIdAndDateRange(gymId, startDate.toLocalDate(), endDate.toLocalDate());
     }
 }

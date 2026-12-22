@@ -71,8 +71,8 @@ public class ClassBookingRepositoryAdapter extends JpaDomainRepositoryAdapter<Cl
     }
 
     @Override
-    public boolean existsByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId) {
-        return jpaRepository.existsByClassScheduleIdAndMemberId(classScheduleId, memberId);
+    public boolean existsUncancelledByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId) {
+        return jpaRepository.existsUncancelledByClassScheduleIdAndMemberId(classScheduleId, memberId);
     }
 
     @Override

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -20,8 +21,11 @@ public interface MemberMembershipJpaRepository extends JpaRepository<MemberMembe
 
     List<MemberMembershipJpaEntity> findByMemberId(UUID memberId);
 
-    @Query("SELECT mm FROM MemberMembership mm WHERE mm.memberId = :memberId AND mm.status = 'ACTIVE' AND mm.endDate > :now")
-    Optional<MemberMembershipJpaEntity> findActiveMembershipByMemberId(@Param("memberId") UUID memberId, @Param("now") LocalDateTime now);
+    // endDate and nextBillingDate are dates: Hibernate rejects a LocalDateTime argument for them.
+
+    /** The end date is the membership's last day: a renewal starts the day after. */
+    @Query("SELECT mm FROM MemberMembership mm WHERE mm.memberId = :memberId AND mm.status = 'ACTIVE' AND mm.endDate >= :today")
+    Optional<MemberMembershipJpaEntity> findActiveMembershipByMemberId(@Param("memberId") UUID memberId, @Param("today") LocalDate today);
 
     @Query("SELECT mm FROM MemberMembership mm WHERE mm.gymId = :gymId")
     List<MemberMembershipJpaEntity> findByGymId(@Param("gymId") UUID gymId);
@@ -35,7 +39,7 @@ public interface MemberMembershipJpaRepository extends JpaRepository<MemberMembe
     Optional<MemberMembershipJpaEntity> findByStripeSubscriptionId(String stripeSubscriptionId);
 
     @Query("SELECT mm FROM MemberMembership mm WHERE mm.gymId = :gymId AND mm.status = 'ACTIVE' AND mm.endDate BETWEEN :startDate AND :endDate")
-    List<MemberMembershipJpaEntity> findExpiringMemberships(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    List<MemberMembershipJpaEntity> findExpiringMemberships(@Param("gymId") UUID gymId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     @NativeQuery("SELECT * FROM member_memberships mm WHERE mm.membership_plan_id = :planId")
     List<MemberMembershipJpaEntity> findByPlanId(@Param("planId") UUID planId);
@@ -57,14 +61,14 @@ public interface MemberMembershipJpaRepository extends JpaRepository<MemberMembe
      * These should be marked as EXPIRED by the scheduled task.
      */
     @Query("SELECT mm FROM MemberMembership mm WHERE mm.status = 'ACTIVE' AND mm.endDate < :today AND mm.autoRenew = false")
-    List<MemberMembershipJpaEntity> findExpiredActiveMemberships(@Param("today") LocalDateTime today);
+    List<MemberMembershipJpaEntity> findExpiredActiveMemberships(@Param("today") LocalDate today);
 
     /**
      * Find active memberships that have passed their end date and ARE set to auto-renew.
      * These should be renewed by the scheduled task.
      */
     @Query("SELECT mm FROM MemberMembership mm WHERE mm.status = 'ACTIVE' AND mm.endDate < :today AND mm.autoRenew = true")
-    List<MemberMembershipJpaEntity> findAutoRenewExpiredMemberships(@Param("today") LocalDateTime today);
+    List<MemberMembershipJpaEntity> findAutoRenewExpiredMemberships(@Param("today") LocalDate today);
 
     /**
      * Memberships past due for longer than the grace period — candidates for
@@ -84,5 +88,5 @@ public interface MemberMembershipJpaRepository extends JpaRepository<MemberMembe
     List<Object[]> countActiveMembersByPlan(@Param("gymId") UUID gymId);
 
     @Query("SELECT SUM(mm.monthlyAmount) FROM MemberMembership mm WHERE mm.gymId = :gymId AND mm.status = 'ACTIVE' AND mm.nextBillingDate BETWEEN :startDate AND :endDate")
-    BigDecimal sumProjectedRevenueByGymIdAndDateRange(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
+    BigDecimal sumProjectedRevenueByGymIdAndDateRange(@Param("gymId") UUID gymId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 }

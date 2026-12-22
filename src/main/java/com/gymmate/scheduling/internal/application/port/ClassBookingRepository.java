@@ -29,7 +29,7 @@ public interface ClassBookingRepository extends DomainRepository<ClassBooking, U
 
   long countByClassScheduleId(UUID classScheduleId);
 
-  boolean existsByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId);
+  boolean existsUncancelledByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId);
 
   long countByGymIdAndDateRange(UUID gymId, LocalDateTime startDate, LocalDateTime endDate);
 

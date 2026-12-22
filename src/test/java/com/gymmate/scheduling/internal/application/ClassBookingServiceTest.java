@@ -55,7 +55,7 @@ class ClassBookingServiceTest {
     schedule.setId(scheduleId);
     schedule.setOrganisationId(gymId);
     when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(schedule));
-    when(bookingRepository.existsByClassScheduleIdAndMemberId(scheduleId, memberId)).thenReturn(false);
+    when(bookingRepository.existsUncancelledByClassScheduleIdAndMemberId(scheduleId, memberId)).thenReturn(false);
 
     GymClass gymClass = GymClass.builder().capacity(2).build();
     gymClass.setId(classId);
@@ -87,7 +87,7 @@ class ClassBookingServiceTest {
     schedule.setId(scheduleId);
     schedule.setOrganisationId(gymId);
     when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(schedule));
-    when(bookingRepository.existsByClassScheduleIdAndMemberId(scheduleId, memberId)).thenReturn(false);
+    when(bookingRepository.existsUncancelledByClassScheduleIdAndMemberId(scheduleId, memberId)).thenReturn(false);
 
     GymClass gymClass = GymClass.builder().capacity(1).build();
     gymClass.setId(classId);
