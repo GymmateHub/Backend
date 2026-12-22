@@ -38,12 +38,12 @@ spring:
         show_sql: false
   flyway:
     enabled: true
-  # Email Configuration (Mailtrap Live / AWS SES SMTP)
+  # Email Configuration (Default SMTP)
   mail:
-    host: ${MAIL_HOST:${SES_SMTP_HOST:live.smtp.mailtrap.io}}
-    port: ${MAIL_PORT:${SES_SMTP_PORT:587}}
-    username: ${MAIL_USERNAME:${SES_SMTP_USERNAME:api}}
-    password: ${MAIL_PASSWORD:${MAILTRAP_API_TOKEN:${SES_SMTP_PASSWORD:}}}
+    host: ${MAIL_HOST:live.smtp.mailtrap.io}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:api}
+    password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -54,7 +54,7 @@ spring:
             required: true
           ssl:
             enable: false
-            trust: ${MAIL_HOST:${SES_SMTP_HOST:live.smtp.mailtrap.io}}
+            trust: ${MAIL_HOST:live.smtp.mailtrap.io}
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000
@@ -67,6 +67,6 @@ app:
   email:
     from:
       address: ${MAIL_FROM:noreply@gymmatehub.com}
-      name: GymMateHub
+      name: ${MAIL_FROM_NAME:GymMateHub}
     ses-tenant: ${SES_TENANT:gymmatehub}
     configuration-set: ${SES_CONFIGURATION_SET:gymmatehub-transactional}

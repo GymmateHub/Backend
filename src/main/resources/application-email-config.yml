@@ -7,7 +7,7 @@ spring:
     host: ${MAIL_HOST:live.smtp.mailtrap.io}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:api}
-    password: ${MAIL_PASSWORD:${MAILTRAP_API_TOKEN:}}
+    password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -68,16 +68,16 @@ app:
 # Environment-specific overrides
 # ============================================
 ---
-# Development - Falls back to default MAIL_* SMTP settings when MAILTRAP_* is unset
+# Development - Uses default MAIL_* SMTP settings
 spring:
   config:
     activate:
       on-profile: dev
   mail:
-    host: ${MAILTRAP_HOST:${MAIL_HOST:live.smtp.mailtrap.io}}
-    port: ${MAILTRAP_PORT:${MAIL_PORT:587}}
-    username: ${MAILTRAP_USERNAME:${MAIL_USERNAME:api}}
-    password: ${MAILTRAP_PASSWORD:${MAIL_PASSWORD:}}
+    host: ${MAIL_HOST:live.smtp.mailtrap.io}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:api}
+    password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -100,16 +100,16 @@ management:
       enabled: false
 
 ---
-# Production / Server (Mailtrap Live / AWS SES SMTP)
+# Production / Server (Default SMTP)
 spring:
   config:
     activate:
       on-profile: prod | production
   mail:
-    host: ${MAIL_HOST:${SES_SMTP_HOST:live.smtp.mailtrap.io}}
-    port: ${MAIL_PORT:${SES_SMTP_PORT:587}}
-    username: ${MAIL_USERNAME:${SES_SMTP_USERNAME:api}}
-    password: ${MAIL_PASSWORD:${MAILTRAP_API_TOKEN:${SES_SMTP_PASSWORD:}}}
+    host: ${MAIL_HOST:live.smtp.mailtrap.io}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:api}
+    password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
@@ -120,7 +120,7 @@ spring:
             required: true
           ssl:
             enable: false
-            trust: ${MAIL_HOST:${SES_SMTP_HOST:live.smtp.mailtrap.io}}
+            trust: ${MAIL_HOST:live.smtp.mailtrap.io}
           connectiontimeout: 5000
           timeout: 5000
           writetimeout: 5000

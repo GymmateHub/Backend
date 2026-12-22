@@ -33,12 +33,12 @@ spring:
     clean-disabled: false
     locations: classpath:db/migration
 
-  # Development Email Configuration (falls back to default MAIL_* SMTP settings)
+  # Development Email Configuration (uses default MAIL_* SMTP settings)
   mail:
-    host: ${MAILTRAP_HOST:${MAIL_HOST:live.smtp.mailtrap.io}}
-    port: ${MAILTRAP_PORT:${MAIL_PORT:587}}
-    username: ${MAILTRAP_USERNAME:${MAIL_USERNAME:api}}
-    password: ${MAILTRAP_PASSWORD:${MAIL_PASSWORD:}}
+    host: ${MAIL_HOST:live.smtp.mailtrap.io}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:api}
+    password: ${MAIL_PASSWORD:}
     from: ${MAIL_FROM:noreply@gymmatehub.com}
     properties:
       mail:
