@@ -37,6 +37,9 @@ management:
       enabled: false
 
 app:
+  email:
+    resend:
+      api-key: ""  # never send real email from tests, even with RESEND_API_KEY in the environment
   frontend-url: http://localhost:5173
   admin:
     email: admin@gymmate.test

@@ -39,6 +39,14 @@ app:
       address: ${MAIL_FROM:noreply@gymmatehub.com}
       name: GymMateHub
 
+    # Resend (HTTP API) carries the email types in `routes`; the SMTP sender above carries the
+    # rest, and takes over when Resend fails. Without an API key everything goes over SMTP.
+    # Types: OTP, PASSWORD_RESET, WELCOME, SUBSCRIPTION, GENERAL, MARKETING
+    resend:
+      api-key: ${RESEND_API_KEY:}
+      from: ${RESEND_FROM:${MAIL_FROM:noreply@gymmatehub.com}}
+      routes: ${RESEND_ROUTES:OTP}
+
     # Support team email
     support:
       address: support@gymmatehub.com

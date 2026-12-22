@@ -5,6 +5,7 @@ import com.gymmate.notification.internal.application.EmailSuppressionService;
 import com.gymmate.notification.internal.application.port.RealtimeNotifier;
 import com.gymmate.notification.internal.application.port.SesConfigurationSetResolver;
 import com.gymmate.notification.internal.application.port.SesTenantResolver;
+import com.gymmate.notification.internal.infrastructure.integration.SmtpPlatformEmailSender;
 import com.gymmate.whitelabel.api.WhitelabelApi;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
@@ -59,7 +60,7 @@ class EmailServiceLogoTest {
     @BeforeEach
     void setUp() {
         emailService = new EmailService(templateEngine, realtimeNotifier, whitelabelApi, suppressionService,
-                sesTenantResolver, sesConfigurationSetResolver, mailSender);
+                new SmtpPlatformEmailSender(mailSender, sesTenantResolver, sesConfigurationSetResolver), null);
         ReflectionTestUtils.setField(emailService, "defaultFromEmail", "noreply@gymmatehub.test");
         lenient().when(mailSender.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
         lenient().when(whitelabelApi.findProfile(any(), any())).thenReturn(Optional.empty());
