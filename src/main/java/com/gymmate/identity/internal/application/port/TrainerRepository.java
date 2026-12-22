@@ -24,6 +24,9 @@ public interface TrainerRepository extends DomainRepository<Trainer, UUID> {
 
     List<Trainer> findByOrganisationIdAndEmploymentType(UUID organisationId, String employmentType);
 
+    /** The organisation's active trainers, accepting clients or not. */
+    List<Trainer> findActiveByOrganisationId(UUID organisationId);
+
     // ========== Legacy unscoped queries (use org-scoped variants instead) ==========
 
     // Active trainers

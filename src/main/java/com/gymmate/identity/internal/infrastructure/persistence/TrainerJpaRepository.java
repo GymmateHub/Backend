@@ -27,6 +27,9 @@ public interface TrainerJpaRepository extends JpaRepository<TrainerJpaEntity, UU
 
     List<TrainerJpaEntity> findByOrganisationIdAndEmploymentType(UUID organisationId, String employmentType);
 
+    @Query("SELECT t FROM Trainer t WHERE t.organisationId = :organisationId AND t.active = true")
+    List<TrainerJpaEntity> findActiveByOrganisationId(@Param("organisationId") UUID organisationId);
+
     // ========== Legacy unscoped queries (use org-scoped variants instead) ==========
     // Active trainers
     @Query("SELECT t FROM Trainer t WHERE t.active = true AND t.acceptingClients = true")
