@@ -31,6 +31,48 @@ public final class DefaultMessageTemplates {
     public static final String EMAIL_BILLING_TRIAL_STARTED = "EMAIL_BILLING_TRIAL_STARTED";
     public static final String EMAIL_BILLING_UPGRADE_SUGGESTED = "EMAIL_BILLING_UPGRADE_SUGGESTED";
     public static final String EMAIL_USER_INVITE = "EMAIL_USER_INVITE";
+    public static final String EMAIL_MEMBER_LOGIN_DETAILS = "EMAIL_MEMBER_LOGIN_DETAILS";
+
+    /**
+     * Body of {@link #EMAIL_MEMBER_LOGIN_DETAILS}: email-client-safe markup (tables, inline styles).
+     * The three *Html variables are built and escaped by the sender.
+     */
+    static final String MEMBER_LOGIN_DETAILS_HTML =
+            "<div style=\"background:#f2f4f7;padding:24px 12px;font-family:Helvetica,Arial,sans-serif;color:#101828;\">"
+            + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" "
+            + "style=\"max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;\">"
+            + "<tr><td style=\"padding:32px 32px 8px;\">{{gymLogoHtml}}</td></tr>"
+            + "<tr><td style=\"padding:8px 32px 0;\">"
+            + "<h1 style=\"margin:0 0 12px;font-size:22px;line-height:1.3;\">Welcome to {{gymName}}, {{firstName}}</h1>"
+            + "<p style=\"margin:0 0 20px;font-size:16px;line-height:1.5;\">{{gymName}} has added you as a member. "
+            + "Use the {{appName}} app to book classes, see what's on at the gym and keep track of your membership.</p>"
+            + "</td></tr>"
+            + "<tr><td style=\"padding:0 32px;\">"
+            + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" "
+            + "style=\"background:#f2f4f7;border-radius:12px;\"><tr><td style=\"padding:16px 20px;font-size:15px;line-height:1.5;\">"
+            + "<div style=\"color:#475467;font-size:13px;\">Email</div>"
+            + "<div style=\"font-weight:bold;margin:0 0 12px;\">{{email}}</div>"
+            + "<div style=\"color:#475467;font-size:13px;\">Temporary password</div>"
+            + "<div style=\"font-family:Menlo,Consolas,monospace;font-size:20px;font-weight:bold;letter-spacing:1px;margin:0 0 12px;\">"
+            + "{{temporaryPassword}}</div>"
+            + "<div style=\"color:#475467;font-size:13px;\">Member number</div>"
+            + "<div style=\"font-weight:bold;\">{{membershipNumber}}</div>"
+            + "</td></tr></table>"
+            + "</td></tr>"
+            + "<tr><td style=\"padding:24px 32px 0;font-size:16px;line-height:1.5;\">"
+            + "{{memberAppLinksHtml}}"
+            + "<ol style=\"margin:16px 0 0;padding-left:20px;\">"
+            + "<li style=\"margin:0 0 6px;\">Open the app and sign in with your email and the temporary password.</li>"
+            + "<li>Choose your own password when the app asks. The temporary password then stops working.</li>"
+            + "</ol>"
+            + "<p style=\"margin:16px 0 0;color:#475467;font-size:14px;\">The temporary password works for {{validDays}} days. "
+            + "If it runs out, ask {{gymName}} to send your login details again, or tap Forgot password? in the app.</p>"
+            + "{{gymContactHtml}}"
+            + "</td></tr>"
+            + "<tr><td style=\"padding:24px 32px 32px;color:#667085;font-size:13px;line-height:1.5;\">"
+            + "If you didn't expect this email, you can ignore it. Don't share this password: {{gymName}} will never ask you for it."
+            + "</td></tr>"
+            + "</table></div>";
 
     public static final String NOTIFICATION_SUBSCRIPTION_UPGRADE_SUGGESTED = "SUBSCRIPTION_UPGRADE_SUGGESTED";
     public static final String NOTIFICATION_SUBSCRIPTION_EXPIRED = "SUBSCRIPTION_EXPIRED";
@@ -428,6 +470,21 @@ public final class DefaultMessageTemplates {
                         + "{{inviterName}} has invited you to join {{gymName}} as a {{role}}.<br><br>"
                         + "Click here to accept: <a href=\"{{inviteLink}}\">{{inviteLink}}</a>")
                 .availableVariables("firstName,inviterName,gymName,role,inviteLink")
+                .bodyCustomised(true)
+                .build());
+
+        register(map, MessageTemplateConfig.builder()
+                .templateKey(EMAIL_MEMBER_LOGIN_DETAILS)
+                .channel(MessageTemplateChannel.EMAIL)
+                .name("Member App Login Details Email")
+                .description("Sent when staff add a member, or send their login details again: the sign-in "
+                        + "email, a temporary password and where to get the member app. The app asks for a "
+                        + "new password at the first sign-in. memberAppLinksHtml, gymLogoHtml and "
+                        + "gymContactHtml are ready-made HTML blocks.")
+                .subjectOrTitle("Welcome to {{gymName}}: your app login details")
+                .bodyTemplate(MEMBER_LOGIN_DETAILS_HTML)
+                .availableVariables("firstName,gymName,appName,email,temporaryPassword,validDays,membershipNumber,"
+                        + "memberAppLinksHtml,gymLogoHtml,gymContactHtml")
                 .bodyCustomised(true)
                 .build());
 

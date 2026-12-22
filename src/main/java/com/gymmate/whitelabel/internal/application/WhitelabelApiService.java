@@ -2,7 +2,9 @@ package com.gymmate.whitelabel.internal.application;
 
 import com.gymmate.shared.domain.Strings;
 import com.gymmate.whitelabel.api.WhitelabelApi;
+import com.gymmate.whitelabel.api.dto.WhitelabelBrand;
 import com.gymmate.whitelabel.api.dto.WhitelabelProfile;
+import com.gymmate.whitelabel.internal.application.dto.BrandResponse;
 import com.gymmate.whitelabel.internal.application.port.TenantMailSenders;
 import com.gymmate.whitelabel.internal.application.port.WhatsAppGateway;
 import com.gymmate.whitelabel.internal.domain.WhitelabelSettings;
@@ -28,6 +30,13 @@ public class WhitelabelApiService implements WhitelabelApi {
     @Override
     public Optional<WhitelabelProfile> findProfile(UUID organisationId, UUID gymId) {
         return settingsService.getWhitelabelSettings(organisationId, gymId).map(WhitelabelApiService::toProfile);
+    }
+
+    @Override
+    public WhitelabelBrand findBrand(UUID organisationId, UUID gymId) {
+        BrandResponse brand = settingsService.getBrand(organisationId, gymId);
+        return new WhitelabelBrand(brand.brandName(), brand.logoUrl(), brand.primaryColor(),
+                brand.secondaryColor(), brand.supportEmail(), brand.supportPhone());
     }
 
     @Override

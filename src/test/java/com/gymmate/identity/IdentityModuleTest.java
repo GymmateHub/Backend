@@ -5,6 +5,7 @@ import com.gymmate.notification.api.EmailApi;
 import com.gymmate.identity.api.spi.GymDirectory;
 import com.gymmate.identity.api.spi.MemberLimitGuard;
 import com.gymmate.support.ModuleIntegrationTest;
+import com.gymmate.whitelabel.api.WhitelabelApi;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -29,6 +30,9 @@ class IdentityModuleTest extends ModuleIntegrationTest {
 
     @MockitoBean
     MessageTemplateConfigApi messageTemplateConfigApi;
+
+    @MockitoBean
+    WhitelabelApi whitelabelApi;
 
     @Test
     void bootstrapsInIsolation() {

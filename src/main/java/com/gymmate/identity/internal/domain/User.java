@@ -82,8 +82,39 @@ public class User extends TenantEntity {
 
   private Instant credentialsChangedAt;
 
+  /**
+   * The password was set by the gym (a temporary password emailed by staff) and must be replaced
+   * by the member before they get tokens. See {@link #issueTemporaryPassword}.
+   */
+  @Builder.Default
+  private boolean mustChangePassword = false;
+
+  /** When the temporary password stops working; null when there is none. */
+  private Instant temporaryPasswordExpiresAt;
+
   public void markCredentialsChanged() {
     this.credentialsChangedAt = Instant.now();
+  }
+
+  /**
+   * Replaces the password with a temporary one that only lets the user choose a new password.
+   * Tokens issued before it stop working.
+   */
+  public void issueTemporaryPassword(String passwordHash, Instant expiresAt) {
+    this.passwordHash = passwordHash;
+    this.mustChangePassword = true;
+    this.temporaryPasswordExpiresAt = expiresAt;
+    markCredentialsChanged();
+  }
+
+  /** The user chose their own password (first sign-in, reset or change). */
+  public void clearTemporaryPassword() {
+    this.mustChangePassword = false;
+    this.temporaryPasswordExpiresAt = null;
+  }
+
+  public boolean isTemporaryPasswordExpired(Instant now) {
+    return mustChangePassword && temporaryPasswordExpiresAt != null && !now.isBefore(temporaryPasswordExpiresAt);
   }
 
   public boolean isTokenIssuedBeforeCredentialChange(Date issuedAt) {

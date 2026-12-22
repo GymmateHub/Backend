@@ -2,6 +2,7 @@ package com.gymmate.shared.infrastructure.web;
 
 import com.gymmate.shared.exception.BadRequestException;
 import com.gymmate.shared.exception.ConflictException;
+import com.gymmate.shared.exception.TooManyRequestsException;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.InvalidTokenException;
 import com.gymmate.shared.exception.NotFoundException;
@@ -60,6 +61,14 @@ public class GlobalExceptionHandler {
         log.warn("Conflict: {}", ex.getMessage());
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiResponse<Object>> handleTooManyRequestsException(TooManyRequestsException ex) {
+        log.warn("Too many requests: {}", ex.getMessage());
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
