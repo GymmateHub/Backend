@@ -20,6 +20,7 @@ public interface ClassScheduleMapper {
     @Mapping(target = "startTime", source = "startTime"),
     @Mapping(target = "endTime", source = "endTime"),
     @Mapping(target = "capacityOverride", source = "capacityOverride"),
+    @Mapping(target = "bookedCount", source = "bookedCount"),
     @Mapping(target = "priceOverride", source = "priceOverride"),
     @Mapping(target = "status", expression = "java(entity.getStatus()==null?null:entity.getStatus().name())"),
     @Mapping(target = "cancellationReason", source = "cancellationReason"),
