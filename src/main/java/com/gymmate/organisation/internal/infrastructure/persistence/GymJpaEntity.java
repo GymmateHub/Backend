@@ -72,6 +72,10 @@ public class GymJpaEntity extends TenantJpaEntity {
     @Column(name = "logo_url", length = 500)
     private String logoUrl;
 
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "gallery_urls", columnDefinition = "text[]", nullable = false)
+    private String[] galleryUrls = new String[0];
+
     // Business settings
     @Column(length = 50)
     private String timezone = "UTC";

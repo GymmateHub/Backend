@@ -3,6 +3,7 @@ package com.gymmate.organisation.internal.infrastructure.web;
 import com.gymmate.organisation.internal.application.dto.AddressUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.BusinessSettingsUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.GymAnalyticsResponse;
+import com.gymmate.organisation.internal.application.dto.GymGalleryUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.GymRegistrationRequest;
 import com.gymmate.organisation.internal.application.dto.GymResponse;
 import com.gymmate.organisation.internal.application.dto.GymUpdateRequest;
@@ -130,12 +131,32 @@ public class GymController {
     }
 
     /**
-     * Get all active gyms.
+     * Active gyms of the caller's organisation: what every signed-in role, members included,
+     * reads for its gym's details and the organisation's other locations.
+     *
+     * <p>The organisation is applied explicitly instead of being left to the Hibernate tenant
+     * filter, because this path is one of {@code TenantFilter}'s non-tenant endpoints. A platform
+     * admin outside an organisation gets every active gym.
      */
     @GetMapping("/active")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<List<GymResponse>>> getActiveGyms() {
-        List<Gym> gyms = gymService.findActiveGyms();
+    @Operation(summary = "Get my organisation's active gyms",
+            description = "Active gyms of the caller's organisation (every signed-in role, members included), "
+                    + "with address, contact details, business hours and galleryUrls.")
+    public ResponseEntity<ApiResponse<List<GymResponse>>> getActiveGyms(
+            @AuthenticationPrincipal TenantAwareUserDetails caller) {
+        UUID organisationId = TenantContext.getCurrentTenantId();
+        if (organisationId == null && caller != null) {
+            organisationId = caller.getOrganisationId();
+        }
+        List<Gym> gyms;
+        if (organisationId != null) {
+            gyms = gymService.getActiveGymsByOrganisation(organisationId);
+        } else if (isPlatformAdmin(caller)) {
+            gyms = gymService.findActiveGyms();
+        } else {
+            gyms = List.of();
+        }
         List<GymResponse> responses = gyms.stream()
                 .map(GymResponse::fromEntity)
                 .toList();
@@ -231,6 +252,22 @@ public class GymController {
     }
 
     /**
+     * Replace the gym's photo gallery (the whole list; [] clears it).
+     */
+    @PutMapping("/{id}/gallery")
+    @PreAuthorize("hasAuthority('org:manage')")
+    @Operation(summary = "Replace a gym's photo gallery",
+            description = "Replaces the gallery with galleryUrls, in display order; [] clears it. At most 12 "
+                    + "entries; each is trimmed and must be an https:// URL of at most 500 characters. Exact "
+                    + "duplicates are dropped, keeping the first. Members read the gallery from GymResponse.")
+    public ResponseEntity<ApiResponse<GymResponse>> updateGallery(
+            @PathVariable UUID id,
+            @Valid @RequestBody GymGalleryUpdateRequest request) {
+        Gym gym = gymService.updateGallery(id, request.galleryUrls());
+        return ResponseEntity.ok(ApiResponse.success(GymResponse.fromEntity(gym), "Gallery updated successfully"));
+    }
+
+    /**
      * Update gym website.
      */
     @PatchMapping("/{id}/website")
@@ -273,9 +310,7 @@ public class GymController {
             @PathVariable UUID id,
             @Valid @RequestBody BusinessSettingsUpdateRequest request,
             @AuthenticationPrincipal TenantAwareUserDetails caller) {
-        boolean isPlatformAdmin = caller != null && caller.getAuthorities().stream()
-                .anyMatch(a -> Permission.PLATFORM_ADMIN.authority().equals(a.getAuthority()));
-        if ((request.maxMembers() != null || request.featuresEnabled() != null) && !isPlatformAdmin) {
+        if ((request.maxMembers() != null || request.featuresEnabled() != null) && !isPlatformAdmin(caller)) {
             throw new AccessDeniedException("Only platform administrators may override plan limits or feature flags");
         }
 
@@ -327,5 +362,10 @@ public class GymController {
 
         GymAnalyticsResponse analytics = gymService.getGymAnalytics(gymId, userId);
         return ResponseEntity.ok(ApiResponse.success(analytics, "Gym analytics retrieved successfully"));
+    }
+
+    private static boolean isPlatformAdmin(TenantAwareUserDetails caller) {
+        return caller != null && caller.getAuthorities().stream()
+                .anyMatch(a -> Permission.PLATFORM_ADMIN.authority().equals(a.getAuthority()));
     }
 }
