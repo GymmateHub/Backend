@@ -7,9 +7,11 @@ import com.gymmate.organisation.internal.application.dto.GymGalleryUpdateRequest
 import com.gymmate.organisation.internal.application.dto.GymRegistrationRequest;
 import com.gymmate.organisation.internal.application.dto.GymResponse;
 import com.gymmate.organisation.internal.application.dto.GymUpdateRequest;
+import com.gymmate.organisation.internal.application.dto.PublicGymResponse;
 import com.gymmate.organisation.internal.application.dto.SubscriptionUpdateRequest;
 import com.gymmate.organisation.internal.application.GymService;
 import com.gymmate.organisation.internal.domain.Gym;
+import com.gymmate.shared.constants.GymStatus;
 import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.shared.security.CurrentUser;
@@ -164,13 +166,14 @@ public class GymController {
     }
 
     /**
-     * Get gyms by city.
+     * Public gym directory by city. See {@link PublicGymResponse} for what is exposed.
      */
     @GetMapping("/city/{city}")
-    public ResponseEntity<ApiResponse<List<GymResponse>>> getGymsByCity(@PathVariable String city) {
-        List<Gym> gyms = gymService.findByCity(city);
-        List<GymResponse> responses = gyms.stream()
-                .map(GymResponse::fromEntity)
+    public ResponseEntity<ApiResponse<List<PublicGymResponse>>> getGymsByCity(@PathVariable String city) {
+        // Public endpoint: only active gyms, and only the fields safe to show anyone.
+        List<PublicGymResponse> responses = gymService.findByCity(city).stream()
+                .filter(gym -> gym.getStatus() == GymStatus.ACTIVE)
+                .map(PublicGymResponse::fromEntity)
                 .toList();
         return ResponseEntity.ok(ApiResponse.success(responses));
     }
