@@ -1,13 +1,17 @@
 package com.gymmate.notification.internal.application;
 
+import com.gymmate.notification.internal.application.dto.EmailSuppressionStatus;
 import com.gymmate.notification.internal.domain.EmailSuppression;
 import com.gymmate.notification.internal.domain.SuppressionReason;
 import com.gymmate.notification.internal.application.port.EmailSuppressionRepository;
+import com.gymmate.shared.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -115,17 +119,45 @@ public class EmailSuppressionService {
         }
     }
 
+    /** Whether an address is blocked, and the active entries behind it. */
+    @Transactional(readOnly = true)
+    public EmailSuppressionStatus lookup(String email) {
+        return new EmailSuppressionStatus(normalize(email), isSuppressed(email), toEntries(activeEntries(email)));
+    }
+
     /**
-     * Unsuppress/remove suppression for an email address (e.g. manual override).
+     * Lets an address receive email again. The entries stay in the table, inactive, as history; a
+     * new bounce or complaint blocks the address afresh.
+     *
+     * @param unblockedBy id of the admin, kept on the entries
+     * @return what was removed
      */
     @Transactional
-    public void unsuppress(String email) {
-        if (email == null || email.isBlank()) return;
-        String normalizedEmail = email.trim().toLowerCase();
-        suppressionRepository.findByEmailIgnoreCaseAndActiveTrue(normalizedEmail).ifPresent(s -> {
-            s.deactivate();
-            suppressionRepository.save(s);
-            log.info("Deactivated email suppression for {}", normalizedEmail);
-        });
+    public EmailSuppressionStatus unblock(String email, String unblockedBy) {
+        List<EmailSuppression> active = activeEntries(email);
+        if (active.isEmpty()) {
+            throw new NotFoundException("This email address is not blocked");
+        }
+        EmailSuppressionStatus removed = new EmailSuppressionStatus(normalize(email), isSuppressed(email), toEntries(active));
+        for (EmailSuppression suppression : active) {
+            suppression.deactivate();
+            suppression.setUpdatedBy(unblockedBy);
+            suppressionRepository.save(suppression);
+        }
+        return removed;
+    }
+
+    private List<EmailSuppression> activeEntries(String email) {
+        return suppressionRepository.findByEmailIgnoreCase(normalize(email)).stream()
+                .filter(EmailSuppression::isActive)
+                .toList();
+    }
+
+    private static List<EmailSuppressionStatus.Entry> toEntries(List<EmailSuppression> suppressions) {
+        return suppressions.stream().map(EmailSuppressionStatus.Entry::from).toList();
+    }
+
+    private static String normalize(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

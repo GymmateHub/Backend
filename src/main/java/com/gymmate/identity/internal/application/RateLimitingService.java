@@ -34,6 +34,8 @@ public class RateLimitingService {
     Map.entry("/api/auth/invite/validate", new RateLimitConfig(30, Duration.ofMinutes(15))),
     Map.entry("/api/auth/invite/accept", new RateLimitConfig(15, Duration.ofMinutes(15))),
     Map.entry("/api/ai/trainer/generate-plan", new RateLimitConfig(10, Duration.ofMinutes(60))),
+    Map.entry("/api/admin/email-suppressions/lookup", new RateLimitConfig(60, Duration.ofMinutes(15))),
+    Map.entry("/api/admin/email-suppressions/unblock", new RateLimitConfig(20, Duration.ofMinutes(15))),
     Map.entry("default", new RateLimitConfig(300, Duration.ofMinutes(1))),
     Map.entry("upload", new RateLimitConfig(50, Duration.ofMinutes(5)))
   );
