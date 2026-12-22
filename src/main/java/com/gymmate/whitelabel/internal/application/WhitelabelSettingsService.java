@@ -2,10 +2,13 @@ package com.gymmate.whitelabel.internal.application;
 
 import com.gymmate.whitelabel.internal.application.port.TenantMailSenders;
 import com.gymmate.whitelabel.internal.application.port.WhatsAppGateway;
+import com.gymmate.shared.domain.Strings;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.multitenancy.GymOwnershipChecker;
+import com.gymmate.whitelabel.internal.application.dto.BrandResponse;
 import com.gymmate.whitelabel.internal.application.dto.WhitelabelSettingsRequest;
 import com.gymmate.whitelabel.internal.application.dto.WhitelabelSettingsResponse;
+import com.gymmate.whitelabel.internal.domain.HexColor;
 import com.gymmate.whitelabel.internal.domain.WhatsAppProvider;
 import com.gymmate.whitelabel.internal.domain.WhitelabelSettings;
 import com.gymmate.whitelabel.internal.application.port.WhitelabelSettingsRepository;
@@ -20,6 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 @Slf4j
@@ -48,6 +52,43 @@ public class WhitelabelSettingsService {
             return settingsRepository.findByOrganisationIdAndGymIdIsNull(organisationId);
         }
         return Optional.empty();
+    }
+
+    /**
+     * The brand a signed-in user of the organisation sees. Each field is resolved on its own:
+     * the gym's value when set (non-blank), otherwise the organisation's. Colours are returned
+     * as uppercase {@code #RRGGBB}, or null when the stored value is not a hex colour.
+     *
+     * <p>Unlike {@link #getWhitelabelSettings}, a gym record does not hide the organisation's
+     * values for the fields it leaves empty. The gym is only looked up inside
+     * {@code organisationId}, so a gym of another organisation is ignored and the
+     * organisation's values are returned.
+     */
+    @Transactional(readOnly = true)
+    public BrandResponse getBrand(UUID organisationId, UUID gymId) {
+        Optional<WhitelabelSettings> org = settingsRepository.findByOrganisationIdAndGymIdIsNull(organisationId);
+        Optional<WhitelabelSettings> gym = gymId == null
+                ? Optional.empty()
+                : settingsRepository.findByOrganisationIdAndGymId(organisationId, gymId);
+        if (org.isEmpty() && gym.isEmpty()) {
+            return BrandResponse.empty();
+        }
+        return new BrandResponse(
+                firstSet(gym, org, WhitelabelSettings::getBrandName),
+                firstSet(gym, org, WhitelabelSettings::getLogoUrl),
+                HexColor.normalize(firstSet(gym, org, WhitelabelSettings::getPrimaryColor)),
+                HexColor.normalize(firstSet(gym, org, WhitelabelSettings::getSecondaryColor)),
+                firstSet(gym, org, WhitelabelSettings::getSupportEmail),
+                firstSet(gym, org, WhitelabelSettings::getSupportPhone));
+    }
+
+    /** The gym's value when it has text, else the organisation's when it has text, else null. */
+    private static String firstSet(Optional<WhitelabelSettings> gym, Optional<WhitelabelSettings> org,
+                                   Function<WhitelabelSettings, String> field) {
+        return gym.map(field).filter(Strings::hasText)
+                .or(() -> org.map(field).filter(Strings::hasText))
+                .map(String::strip)
+                .orElse(null);
     }
 
     /**

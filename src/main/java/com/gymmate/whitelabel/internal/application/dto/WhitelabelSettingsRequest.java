@@ -1,8 +1,10 @@
 package com.gymmate.whitelabel.internal.application.dto;
 
+import com.gymmate.whitelabel.internal.domain.HexColor;
 import com.gymmate.whitelabel.internal.domain.NewsletterProvider;
 import com.gymmate.whitelabel.internal.domain.SmtpSecurity;
 import com.gymmate.whitelabel.internal.domain.WhatsAppProvider;
+import jakarta.validation.constraints.Pattern;
 
 import java.util.UUID;
 
@@ -12,7 +14,10 @@ public record WhitelabelSettingsRequest(
         String brandName,
         String logoUrl,
         String faviconUrl,
+        // Colours: #RGB or #RRGGBB ("#" optional); null keeps the stored value, "" clears it
+        @Pattern(regexp = HexColor.REGEX_OR_EMPTY, message = "must be a hex colour such as #1A2B3C or #ABC")
         String primaryColor,
+        @Pattern(regexp = HexColor.REGEX_OR_EMPTY, message = "must be a hex colour such as #1A2B3C or #ABC")
         String secondaryColor,
         String customDomain,
         String emailHeaderLogoUrl,

@@ -208,6 +208,7 @@ GET /api/v1/access/access-points/gym/{gymId}
 GET /api/v1/access/credentials/member/{memberId}
 GET /api/v1/access/events/gym/{gymId}
 GET /api/webhooks/ses/unsubscribe
+GET /api/whitelabel/brand
 GET /api/whitelabel/gyms/{gymId}
 GET /api/whitelabel/organisation
 GET /api/workouts/member/{memberId}
