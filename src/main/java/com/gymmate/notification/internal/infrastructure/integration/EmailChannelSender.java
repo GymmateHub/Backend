@@ -28,7 +28,7 @@ public class EmailChannelSender implements ChannelSender {
     public void send(String recipient, String subject, String body) throws ChannelException {
         try {
             log.debug("Sending email to: {} with subject: {}", recipient, subject);
-            emailService.sendHtmlEmail(recipient, subject, body);
+            emailService.sendMarketingHtmlEmail(recipient, subject, body, null);
         } catch (Exception e) {
             log.error("Failed to send email to {}: {}", recipient, e.getMessage());
             throw new ChannelException(NotificationChannel.EMAIL, "Failed to send email: " + e.getMessage(), e);

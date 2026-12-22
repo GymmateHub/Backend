@@ -324,6 +324,7 @@ POST /api/v1/access/access-points
 POST /api/v1/access/credentials
 POST /api/v1/access/devices/{accessPointId}/events
 POST /api/v1/access/scan
+POST /api/webhooks/resend/events
 POST /api/webhooks/ses/events
 POST /api/webhooks/ses/unsubscribe
 POST /api/webhooks/stripe/connect

@@ -6,6 +6,7 @@ import com.gymmate.notification.internal.application.port.EmailType;
 import com.gymmate.notification.internal.application.port.RealtimeNotifier;
 import com.gymmate.notification.internal.application.port.SesConfigurationSetResolver;
 import com.gymmate.notification.internal.application.port.SesTenantResolver;
+import com.gymmate.notification.internal.infrastructure.integration.EmailChannelSender;
 import com.gymmate.notification.internal.infrastructure.integration.ResendEmailSender;
 import com.gymmate.notification.internal.infrastructure.integration.RoutingPlatformEmailSender;
 import com.gymmate.notification.internal.infrastructure.integration.SmtpPlatformEmailSender;
@@ -102,14 +103,29 @@ class ResendEmailRoutingTest {
     }
 
     private EmailService emailService(String apiKey) {
+        return emailService(apiKey, Set.of(EmailType.OTP));
+    }
+
+    private EmailService emailService(String apiKey, Set<EmailType> resendRoutes) {
         ResendEmailSender resend = new ResendEmailSender(objectMapper, apiKey,
                 "GymMateHub <hello@gymmatehub.test>", "http://localhost:" + server.getAddress().getPort());
         SmtpPlatformEmailSender smtpSender = new SmtpPlatformEmailSender(
                 smtp, mock(SesTenantResolver.class), mock(SesConfigurationSetResolver.class));
         EmailService service = new EmailService(templateEngine, notifier, whitelabelApi, suppressionService,
-                new RoutingPlatformEmailSender(resend, smtpSender, Set.of(EmailType.OTP)), null);
+                new RoutingPlatformEmailSender(resend, smtpSender, resendRoutes), null);
         ReflectionTestUtils.setField(service, "defaultFromEmail", "noreply@gymmatehub.test");
         return service;
+    }
+
+    private JavaMailSender tenantSmtp() {
+        WhitelabelProfile profile = mock(WhitelabelProfile.class);
+        when(profile.smtpEnabled()).thenReturn(true);
+        when(profile.smtpFromEmail()).thenReturn("team@gym.test");
+        JavaMailSender tenantSmtp = mock(JavaMailSender.class);
+        when(tenantSmtp.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
+        when(whitelabelApi.findProfile(any(), any())).thenReturn(Optional.of(profile));
+        when(whitelabelApi.findTenantMailSender(any(), any())).thenReturn(Optional.of(tenantSmtp));
+        return tenantSmtp;
     }
 
     private void sendOtp(EmailService service) {
@@ -161,13 +177,7 @@ class ResendEmailRoutingTest {
     @Test
     @DisplayName("a tenant's own SMTP wins over Resend")
     void tenantSmtpWins() {
-        WhitelabelProfile profile = mock(WhitelabelProfile.class);
-        when(profile.smtpEnabled()).thenReturn(true);
-        when(profile.smtpFromEmail()).thenReturn("team@gym.test");
-        JavaMailSender tenantSmtp = mock(JavaMailSender.class);
-        when(tenantSmtp.createMimeMessage()).thenReturn(new MimeMessage((Session) null));
-        when(whitelabelApi.findProfile(any(), any())).thenReturn(Optional.of(profile));
-        when(whitelabelApi.findTenantMailSender(any(), any())).thenReturn(Optional.of(tenantSmtp));
+        JavaMailSender tenantSmtp = tenantSmtp();
 
         sendOtp(emailService(API_KEY));
 
@@ -224,5 +234,41 @@ class ResendEmailRoutingTest {
         sendOtp(emailService(API_KEY));
 
         verify(notifier).sendEmailStatus(eq("user-1"), eq("FAILED"), anyString());
+    }
+
+    @Test
+    @DisplayName("sends billing emails from the platform, even for a tenant with its own SMTP")
+    void billingIgnoresTenantSmtp() {
+        JavaMailSender tenantSmtp = tenantSmtp();
+
+        emailService(API_KEY, Set.of(EmailType.BILLING)).sendBillingEmail("owner@gym.test", "Receipt", "<p>Paid</p>");
+
+        assertThat(requests).hasSize(1);
+        assertThat(requests.getFirst().body().path("tags").path(0).path("value").asString()).isEqualTo("billing");
+        verify(tenantSmtp, never()).send(any(MimeMessage.class));
+    }
+
+    @Test
+    @DisplayName("skips billing emails to suppressed addresses")
+    void billingRespectsSuppression() {
+        when(suppressionService.isSuppressed("owner@gym.test")).thenReturn(true);
+
+        emailService(API_KEY, Set.of(EmailType.BILLING)).sendBillingEmail("owner@gym.test", "Receipt", "<p>Paid</p>");
+
+        assertThat(requests).isEmpty();
+        verify(smtp, never()).send(any(MimeMessage.class));
+    }
+
+    @Test
+    @DisplayName("treats broadcasts as marketing, apart from other pre-rendered emails")
+    void broadcastsAreMarketing() throws Exception {
+        EmailService service = emailService(API_KEY, Set.of(EmailType.GENERAL));
+
+        new EmailChannelSender(service).send("ada@example.com", "News", "<p>Hi</p>");
+        assertThat(requests).isEmpty();
+        verify(smtp).send(any(MimeMessage.class));
+
+        service.sendHtmlEmail("ada@example.com", "Invite", "<p>Join</p>");
+        assertThat(requests).hasSize(1);
     }
 }

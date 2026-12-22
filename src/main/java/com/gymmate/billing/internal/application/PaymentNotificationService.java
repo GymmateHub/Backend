@@ -10,13 +10,10 @@ import com.gymmate.shared.multitenancy.TenantScope;
 import com.gymmate.billing.internal.domain.Subscription;
 import com.gymmate.identity.api.dto.UserSummary;
 import com.gymmate.identity.api.IdentityApi;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
+import com.gymmate.notification.api.EmailApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -36,17 +33,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentNotificationService {
 
-    private final JavaMailSender emailSender;
+    private final EmailApi emailApi;
     private final GymPaymentAccountPort gymAccounts;
     private final OrganisationBillingInfoProvider organisationBillingInfoProvider;
     private final IdentityApi identityApi;
     private final MessageTemplateConfigApi messageTemplateConfigApi;
-
-    @Value("${spring.mail.from:noreply@gymmatehub.com}")
-    private String fromEmail;
-
-    @Value("${app.email.configuration-set:}")
-    private String configurationSet;
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -83,8 +74,8 @@ public class PaymentNotificationService {
                             "frontendUrl", frontendUrl));
             if (!rendered.enabled()) return;
 
-            sendEmail(recipientEmail, rendered.subject(), rendered.htmlBody());
-            log.info("Sent trial ending reminder to organisation {} ({})", organisationId, recipientEmail);
+            emailApi.sendBillingEmail(recipientEmail, rendered.subject(), rendered.htmlBody());
+            log.info("Queued trial ending reminder to organisation {} ({})", organisationId, recipientEmail);
         }
     }
 
@@ -118,8 +109,8 @@ public class PaymentNotificationService {
                             "invoiceLinksHtml", invoiceLink + pdfLink));
             if (!rendered.enabled()) return;
 
-            sendEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
-            log.info("Sent payment success notification to gym {} for invoice {}", gymId, invoice.getInvoiceNumber());
+            emailApi.sendBillingEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
+            log.info("Queued payment success notification to gym {} for invoice {}", gymId, invoice.getInvoiceNumber());
         }
     }
 
@@ -144,8 +135,8 @@ public class PaymentNotificationService {
                             "frontendUrl", frontendUrl));
             if (!rendered.enabled()) return;
 
-            sendEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
-            log.info("Sent payment failed notification to gym {}", gymId);
+            emailApi.sendBillingEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
+            log.info("Queued payment failed notification to gym {}", gymId);
         }
     }
 
@@ -176,8 +167,8 @@ public class PaymentNotificationService {
                             "frontendUrl", frontendUrl));
             if (!rendered.enabled()) return;
 
-            sendEmail(recipientEmail, rendered.subject(), rendered.htmlBody());
-            log.info("Sent org-level payment failed notification to organisation {} ({})", organisationId, recipientEmail);
+            emailApi.sendBillingEmail(recipientEmail, rendered.subject(), rendered.htmlBody());
+            log.info("Queued org-level payment failed notification to organisation {} ({})", organisationId, recipientEmail);
         }
     }
 
@@ -199,8 +190,8 @@ public class PaymentNotificationService {
                             "frontendUrl", frontendUrl));
             if (!rendered.enabled()) return;
 
-            sendEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
-            log.info("Sent subscription cancelled notification to gym {}", gymId);
+            emailApi.sendBillingEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
+            log.info("Queued subscription cancelled notification to gym {}", gymId);
         }
     }
 
@@ -222,8 +213,8 @@ public class PaymentNotificationService {
                             "frontendUrl", frontendUrl));
             if (!rendered.enabled()) return;
 
-            sendEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
-            log.info("Sent subscription reactivated notification to gym {}", gymId);
+            emailApi.sendBillingEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
+            log.info("Queued subscription reactivated notification to gym {}", gymId);
         }
     }
 
@@ -246,8 +237,8 @@ public class PaymentNotificationService {
                             "frontendUrl", frontendUrl));
             if (!rendered.enabled()) return;
 
-            sendEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
-            log.info("Sent trial started email to gym {}", gymId);
+            emailApi.sendBillingEmail(gym.getContactEmail(), rendered.subject(), rendered.htmlBody());
+            log.info("Queued trial started email to gym {}", gymId);
         }
     }
 
@@ -291,27 +282,4 @@ public class PaymentNotificationService {
         log.warn("No email found for organisation {}", organisationId);
         return null;
     }
-
-    private void sendEmail(String to, String subject, String htmlContent) {
-        try {
-            MimeMessage message = emailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setFrom(fromEmail);
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(htmlContent, true);
-
-            if (org.springframework.util.StringUtils.hasText(configurationSet)) {
-                message.setHeader("X-SES-CONFIGURATION-SET", configurationSet);
-                message.setHeader("X-SES-MESSAGE-TAGS", "app=gymmatehub,type=payment");
-            }
-            message.setHeader("X-SES-TENANT", "gymmatehub");
-
-            emailSender.send(message);
-        } catch (MessagingException e) {
-            log.error("Failed to send email to {}: {}", to, e.getMessage());
-        }
-    }
 }
-

@@ -176,6 +176,21 @@ public class EmailService implements EmailApi {
 
     @Async
     @Override
+    public void sendBillingEmail(String to, String subject, String htmlBody) {
+        try {
+            if (isSuppressed(to, subject)) {
+                return;
+            }
+            platformEmailSender.send(new OutboundEmail(EmailType.BILLING, defaultFromEmail, to, stripCrLf(subject),
+                    htmlBody, Map.of(), TenantContext.getCurrentTenantId(), TenantContext.getCurrentGymId()));
+            log.info("Billing email sent to: {} with subject: {}", to, subject);
+        } catch (Exception e) {
+            log.error("Failed to send billing email to: {}", to, e);
+        }
+    }
+
+    @Async
+    @Override
     public void sendSubscriptionRenewalEmail(String to, String organisationName, String planName,
             LocalDate renewalDate, BigDecimal amount) {
         try {
@@ -306,9 +321,7 @@ public class EmailService implements EmailApi {
 
     private void sendEmailInternal(EmailType type, String to, String subject, String content, String unsubscribeUrl)
             throws MessagingException {
-        // Enforce deliverability check: skip send if recipient is actively suppressed
-        if (suppressionService.isSuppressed(to)) {
-            log.warn("Suppressed email recipient detected [{}]. Aborting outbound send for subject: {}", to, subject);
+        if (isSuppressed(to, subject)) {
             return;
         }
 
@@ -347,6 +360,15 @@ public class EmailService implements EmailApi {
 
         platformEmailSender.send(new OutboundEmail(type, defaultFromEmail, to, stripCrLf(subject), content, headers,
                 organisationId, gymId));
+    }
+
+    /** Deliverability check: emails to actively suppressed recipients are skipped. */
+    private boolean isSuppressed(String to, String subject) {
+        if (!suppressionService.isSuppressed(to)) {
+            return false;
+        }
+        log.warn("Suppressed email recipient detected [{}]. Aborting outbound send for subject: {}", to, subject);
+        return true;
     }
 
     private static String stripCrLf(String value) {

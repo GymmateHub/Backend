@@ -34,6 +34,7 @@ class EndpointPermissionTest {
             "GET /api/auth/email-status/{userId}",
             "POST /api/webhooks/stripe/platform", "POST /api/webhooks/stripe/connect",
             "POST /api/webhooks/ses/events", "POST /api/webhooks/ses/unsubscribe", "GET /api/webhooks/ses/unsubscribe",
+            "POST /api/webhooks/resend/events",
             "GET /api/subscriptions/tiers", "GET /api/subscriptions/tiers/featured",
             "GET /api/gyms/city/{city}");
 

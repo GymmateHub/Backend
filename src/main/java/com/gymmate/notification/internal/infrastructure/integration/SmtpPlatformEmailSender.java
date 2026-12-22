@@ -1,6 +1,7 @@
 package com.gymmate.notification.internal.infrastructure.integration;
 
 import com.gymmate.notification.internal.application.MimeEmailComposer;
+import com.gymmate.notification.internal.application.port.EmailType;
 import com.gymmate.notification.internal.application.port.OutboundEmail;
 import com.gymmate.notification.internal.application.port.PlatformEmailSender;
 import com.gymmate.notification.internal.application.port.SesConfigurationSetResolver;
@@ -38,7 +39,8 @@ public class SmtpPlatformEmailSender implements PlatformEmailSender {
             message.setHeader("X-SES-CONFIGURATION-SET", sesConfigSet);
         }
         message.setHeader("X-SES-MESSAGE-TAGS",
-                "app=" + (StringUtils.hasText(sesTenant) ? sesTenant : "gymmatehub") + ",type=transactional");
+                "app=" + (StringUtils.hasText(sesTenant) ? sesTenant : "gymmatehub")
+                        + ",type=" + (email.type() == EmailType.BILLING ? "payment" : "transactional"));
 
         mailSender.send(message);
     }

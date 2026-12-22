@@ -28,7 +28,7 @@ public class RoutingPlatformEmailSender implements PlatformEmailSender {
     public RoutingPlatformEmailSender(
             ResendEmailSender resend,
             SmtpPlatformEmailSender smtp,
-            @Value("${app.email.resend.routes:OTP}") Set<EmailType> resendRoutes) {
+            @Value("${app.email.resend.routes:OTP,PASSWORD_RESET,WELCOME,SUBSCRIPTION,BILLING,GENERAL}") Set<EmailType> resendRoutes) {
         this.resend = resend;
         this.smtp = smtp;
         this.resendRoutes = resendRoutes;
