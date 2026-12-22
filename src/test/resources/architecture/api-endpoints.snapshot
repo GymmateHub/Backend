@@ -239,6 +239,8 @@ PATCH /api/trainers/{id}/deactivate
 PATCH /api/trainers/{id}/toggle-accepting
 PATCH /api/users/{id}/activate
 PATCH /api/users/{id}/deactivate
+POST /api/admin/email-suppressions/lookup
+POST /api/admin/email-suppressions/unblock
 POST /api/ai/trainer/generate-plan
 POST /api/ai/trainer/plan/{memberId}/generate
 POST /api/auth/change-password

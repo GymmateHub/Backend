@@ -9,6 +9,11 @@ import java.time.LocalDate;
  */
 public interface EmailApi {
 
+    /** Whether emails to this address are currently blocked (bounced, complained, or unsubscribed). */
+    default boolean isUndeliverable(String email) {
+        return false;
+    }
+
     void sendPasswordResetEmail(String to, String name, String resetLink);
 
     /** Sends the verification OTP and publishes its delivery status to the user's status stream. */

@@ -134,6 +134,11 @@ public class EmailService implements EmailApi {
         }
     }
 
+    @Override
+    public boolean isUndeliverable(String email) {
+        return suppressionService.isSuppressed(email);
+    }
+
     @Async
     @Override
     public void sendOtpEmail(String to, String firstName, String otp, int validityMinutes, String userId) {
@@ -164,7 +169,10 @@ public class EmailService implements EmailApi {
             String emailContent = configured != null && configured.bodyCustomised() && StringUtils.hasText(configured.htmlBody())
                     ? configured.htmlBody()
                     : templateEngine.process("registration-otp", context);
-            sendEmailInternal(to, subject, emailContent);
+            if (!sendEmailInternal(to, subject, emailContent)) {
+                sseEmitterRegistry.sendEmailStatus(userId, "FAILED", "We can't deliver email to this address.");
+                return;
+            }
             log.info("OTP email sent successfully to: {}", to);
 
             sseEmitterRegistry.sendEmailStatus(userId, "SENT", "Verification email sent successfully");
@@ -357,16 +365,17 @@ public class EmailService implements EmailApi {
         }
     }
 
-    private void sendEmailInternal(String to, String subject, String content) throws MessagingException {
-        sendEmailInternal(to, subject, content, null);
+    private boolean sendEmailInternal(String to, String subject, String content) throws MessagingException {
+        return sendEmailInternal(to, subject, content, null);
     }
 
-    private void sendEmailInternal(String to, String subject, String content, String unsubscribeUrl)
+    /** @return false when the email was skipped because the recipient is suppressed */
+    private boolean sendEmailInternal(String to, String subject, String content, String unsubscribeUrl)
             throws MessagingException {
         // Enforce deliverability check: skip send if recipient is actively suppressed
         if (suppressionService.isSuppressed(to)) {
             log.warn("Suppressed email recipient detected [{}]. Aborting outbound send for subject: {}", to, subject);
-            return;
+            return false;
         }
 
         UUID organisationId = TenantContext.getCurrentTenantId();
@@ -439,6 +448,7 @@ public class EmailService implements EmailApi {
         }
 
         mailSender.send(message);
+        return true;
     }
 
     private static String formatDefaultFrom(String email, String name) {

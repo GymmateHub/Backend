@@ -158,4 +158,18 @@ class EmailServiceDeliveryTest {
                 .isInstanceOf(ChannelException.class)
                 .hasMessageContaining("Failed to send email");
     }
+
+    @Test
+    @DisplayName("isUndeliverable delegates to suppressionService and sendOtpEmail emits FAILED when suppressed")
+    void sendOtpEmail_emitsFailedWhenSuppressed() {
+        when(suppressionService.isSuppressed("blocked@example.com")).thenReturn(true);
+        when(templateEngine.process(any(String.class), any())).thenReturn("<p>OTP</p>");
+
+        assertThat(emailService.isUndeliverable("blocked@example.com")).isTrue();
+        emailService.sendOtpEmail("blocked@example.com", "Ada", "123456", 5, "user-1");
+
+        verify(realtimeNotifier).sendEmailStatus("user-1", "SENDING", "Sending verification email...");
+        verify(realtimeNotifier).sendEmailStatus("user-1", "FAILED", "We can't deliver email to this address.");
+        verifyNoInteractions(defaultMailSender);
+    }
 }
