@@ -15,8 +15,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 // src/main/java/com/gymmate/shared/security/filter/RateLimitingFilter.java
 @Component
@@ -34,7 +36,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                                   HttpServletResponse response,
                                   FilterChain filterChain) throws ServletException, IOException {
 
-    String endpoint = request.getRequestURI();
+    // Decoded, as Spring routes it: limits are looked up by exact path, so the raw URI would let
+    // "/api/auth/logi%6e" reach the login endpoint under the much looser default limit.
+    String endpoint = UriUtils.decode(request.getRequestURI(), StandardCharsets.UTF_8);
     String clientIp = getClientIpAddress(request);
     String identifier = getIdentifier(request);
 
