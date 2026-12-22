@@ -186,7 +186,9 @@ class MemberLoginDetailsIntegrationTest extends PostgresIntegrationTest {
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(emailApi, org.mockito.Mockito.atLeastOnce()).sendHtmlEmail(eq(memberEmail), anyString(), body.capture());
         String html = body.getValue();
-        assertThat(html).contains("Iron Temple Lekki").contains(memberEmail).contains(membershipNumber);
+        assertThat(html).contains("Iron Temple Lekki").contains(memberEmail).contains(membershipNumber)
+                // The landing page stands in for the app's store pages until they exist.
+                .contains("href=\"https://gymmatehub.com\"");
         Matcher matcher = TEMPORARY_PASSWORD.matcher(html);
         assertThat(matcher.find()).as("temporary password in the email").isTrue();
         return matcher.group();
