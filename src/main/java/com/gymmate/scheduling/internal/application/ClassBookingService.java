@@ -45,8 +45,8 @@ public class ClassBookingService {
       throw new DomainException("SCHEDULE_NOT_AVAILABLE", "Class schedule is not open for booking");
     }
 
-    // prevent duplicate booking
-    if (bookingRepository.existsByClassScheduleIdAndMemberId(scheduleId, memberId)) {
+    // prevent duplicate booking; a cancelled one doesn't stop the member booking again
+    if (bookingRepository.existsUncancelledByClassScheduleIdAndMemberId(scheduleId, memberId)) {
       throw new DomainException("ALREADY_BOOKED", "Member already has a booking for this schedule");
     }
 

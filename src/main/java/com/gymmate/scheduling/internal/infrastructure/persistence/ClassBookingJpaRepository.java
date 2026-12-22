@@ -36,7 +36,8 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
     @Query("SELECT cb FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cb.memberId = :memberId AND cs.startTime >= :fromDate AND cb.status IN ('CONFIRMED', 'WAITLISTED') ORDER BY cs.startTime")
     List<ClassBookingJpaEntity> findUpcomingByMemberId(@Param("memberId") UUID memberId, @Param("fromDate") LocalDateTime fromDate);
 
-    boolean existsByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId);
+    @Query("SELECT COUNT(cb) > 0 FROM ClassBooking cb WHERE cb.classScheduleId = :scheduleId AND cb.memberId = :memberId AND cb.status <> 'CANCELLED'")
+    boolean existsUncancelledByClassScheduleIdAndMemberId(@Param("scheduleId") UUID scheduleId, @Param("memberId") UUID memberId);
 
     // ===== Analytics Queries =====
     @Query("SELECT COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate")
