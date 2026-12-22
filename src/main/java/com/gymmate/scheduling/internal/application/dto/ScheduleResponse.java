@@ -14,6 +14,8 @@ public record ScheduleResponse(
     LocalDateTime startTime,
     LocalDateTime endTime,
     Integer capacityOverride,
+    // Confirmed bookings; the waitlist isn't counted.
+    Integer bookedCount,
     BigDecimal priceOverride,
     String status,
     // extra fields
@@ -31,6 +33,7 @@ public record ScheduleResponse(
         s.getStartTime(),
         s.getEndTime(),
         s.getCapacityOverride(),
+        s.getBookedCount(),
         s.getPriceOverride(),
         s.getStatus() == null ? null : s.getStatus().name(),
         s.getCancellationReason(),
