@@ -20,6 +20,7 @@ public record ScheduleResponse(
     String status,
     // extra fields
     String cancellationReason,
+    // For staff only: see withoutStaffNotes.
     String instructorNotes,
     String adminNotes
 ) {
@@ -39,5 +40,11 @@ public record ScheduleResponse(
         s.getCancellationReason(),
         s.getInstructorNotes(),
         s.getAdminNotes());
+  }
+
+  /** The same schedule without what staff write for each other, for members. */
+  public ScheduleResponse withoutStaffNotes() {
+    return new ScheduleResponse(id, classId, trainerId, areaId, startTime, endTime, capacityOverride, bookedCount,
+        priceOverride, status, cancellationReason, null, null);
   }
 }
