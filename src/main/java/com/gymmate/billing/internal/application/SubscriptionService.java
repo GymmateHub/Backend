@@ -1,5 +1,6 @@
 package com.gymmate.billing.internal.application;
 
+import com.gymmate.billing.internal.application.port.OrganisationPlanPort;
 import com.gymmate.billing.internal.domain.Subscription;
 import com.gymmate.billing.internal.application.port.SubscriptionRepository;
 import com.gymmate.billing.internal.domain.SubscriptionTier;
@@ -11,6 +12,8 @@ import com.gymmate.billing.internal.application.port.OrganisationBillingInfoProv
 import com.gymmate.configuration.api.MessageTemplateConfigApi;
 import com.gymmate.configuration.api.dto.RenderedEmail;
 import com.gymmate.shared.constants.SubscriptionStatus;
+import com.gymmate.shared.exception.ConflictException;
+import com.gymmate.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.gymmate.notification.api.EmailApi;
@@ -25,6 +28,7 @@ import java.util.Map;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -41,6 +45,7 @@ public class SubscriptionService {
     private final NotificationApi notificationService;
     private final OrganisationBillingInfoProvider organisationBillingInfoProvider;
     private final MessageTemplateConfigApi messageTemplateConfigApi;
+    private final OrganisationPlanPort organisationPlanPort;
 
     @Value("${app.frontend-url:http://localhost:3000}")
     private String frontendUrl;
@@ -118,6 +123,11 @@ public class SubscriptionService {
         return subscription;
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Subscription> findSubscription(UUID organisationId) {
+        return SubscriptionRepository.findByOrganisationId(organisationId);
+    }
+
     public Subscription getSubscription(UUID organisationId) {
         return SubscriptionRepository.findByOrganisationId(organisationId)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -139,6 +149,7 @@ public class SubscriptionService {
 
         subscription.upgradeTier(newTier);
         SubscriptionRepository.save(subscription);
+        organisationPlanPort.apply(subscription);
 
         log.info("Upgraded subscription for organisation {} to tier {}", organisationId, newTierName);
         return subscription;
@@ -166,9 +177,45 @@ public class SubscriptionService {
 
         subscription.upgradeTier(newTier);
         SubscriptionRepository.save(subscription);
+        organisationPlanPort.apply(subscription);
 
         log.info("Downgraded subscription for organisation {} to tier {}", organisationId, newTierName);
         return subscription;
+    }
+
+    /**
+     * Puts an organisation on a plan without Stripe (platform admins only).
+     *
+     * @param expiresAt when the plan ends; null for one year from now
+     * @throws ConflictException when Stripe bills the organisation: it would go on charging for
+     *         the old plan, and its webhooks would overwrite the change
+     */
+    public Subscription changePlanByAdmin(UUID organisationId, String tierName, LocalDateTime expiresAt) {
+        SubscriptionTier tier = tierRepository.findByName(tierName)
+                .orElseThrow(() -> new IllegalArgumentException("Subscription tier not found: " + tierName));
+        organisationBillingInfoProvider.findBillingInfo(organisationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organisation", organisationId.toString()));
+
+        Subscription subscription = findSubscription(organisationId)
+                .orElseGet(() -> Subscription.builder().organisationId(organisationId).build());
+        if (subscription.getStripeSubscriptionId() != null) {
+            throw new ConflictException("Stripe bills this organisation. Change its plan through billing instead.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime until = expiresAt != null ? expiresAt : now.plusYears(1);
+        subscription.grant(tier, now, until);
+        Subscription saved = SubscriptionRepository.save(subscription);
+
+        // Usage periods may not overlap: stretch the current one, or open one if none is running.
+        usageRepository.findBySubscriptionAndPeriod(saved.getId(), now).ifPresentOrElse(usage -> {
+            usage.setBillingPeriodEnd(until);
+            usageRepository.save(usage);
+        }, () -> createUsageRecord(saved));
+
+        organisationPlanPort.apply(saved);
+        log.info("Platform admin put organisation {} on tier {} until {}", organisationId, tierName, until);
+        return saved;
     }
 
     public Subscription cancelSubscription(UUID organisationId, boolean immediate) {

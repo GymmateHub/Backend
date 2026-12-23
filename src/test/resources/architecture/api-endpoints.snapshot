@@ -24,6 +24,7 @@ DELETE /api/v1/access/credentials/{id}
 DELETE /api/workouts/{workoutId}
 GET /
 GET /api/admin/organisations
+GET /api/admin/organisations/{organisationId}
 GET /api/admin/overview
 GET /api/ai/trainer/my-plan
 GET /api/ai/trainer/my-plans
@@ -347,6 +348,7 @@ POST /api/webhooks/stripe/platform
 POST /api/whitelabel/test-smtp
 POST /api/whitelabel/test-whatsapp
 POST /api/workouts
+PUT /api/admin/organisations/{organisationId}/plan
 PUT /api/bookings/{id}/cancel
 PUT /api/bookings/{id}/check-in
 PUT /api/bookings/{id}/check-out

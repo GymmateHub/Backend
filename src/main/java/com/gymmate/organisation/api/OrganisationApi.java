@@ -3,7 +3,9 @@ package com.gymmate.organisation.api;
 import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.dto.InitialGymCommand;
 import com.gymmate.organisation.api.dto.OrganisationBillingInfo;
+import com.gymmate.organisation.api.dto.OrganisationDetails;
 import com.gymmate.organisation.api.dto.OrganisationInfo;
+import com.gymmate.organisation.api.dto.OrganisationPlan;
 import com.gymmate.organisation.api.dto.StripeConnectState;
 
 import java.util.List;
@@ -43,6 +45,17 @@ public interface OrganisationApi {
 
     /** The most recently created organisations, newest first. */
     List<OrganisationInfo> listRecentOrganisations(int limit);
+
+    /** @throws com.gymmate.shared.exception.ResourceNotFoundException when the organisation doesn't exist */
+    OrganisationDetails getOrganisationDetails(UUID organisationId);
+
+    /**
+     * Puts an organisation on a plan: its name, status and the gym, member and staff limits
+     * enforced when any of those are added. Joins the caller's transaction.
+     *
+     * @throws com.gymmate.shared.exception.ResourceNotFoundException when the organisation doesn't exist
+     */
+    void applyPlan(UUID organisationId, OrganisationPlan plan);
 
     // ---- provisioning (onboarding) ----
 
