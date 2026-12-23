@@ -7,6 +7,7 @@ import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.shared.multitenancy.TenantContext;
 import com.gymmate.identity.internal.domain.Trainer;
+import com.gymmate.identity.internal.domain.TrainerProfile;
 import com.gymmate.identity.internal.domain.User;
 import com.gymmate.identity.internal.application.port.TrainerRepository;
 import com.gymmate.identity.internal.application.port.UserRepository;
@@ -143,34 +144,36 @@ public class TrainerService {
         return trainerRepository.save(trainer);
     }
 
-    /**
-     * Update trainer bio.
-     */
-    @Transactional
-    public Trainer updateBio(UUID trainerId, String bio) {
-        Trainer trainer = findById(trainerId);
-        trainer.setBio(bio);
-        return trainerRepository.save(trainer);
+    /** What members see of one trainer, active or not, by their user account. */
+    public TeamTrainerResponse findProfile(UUID userId) {
+        return toTeamResponse(findInTenant(userId), findUser(userId));
     }
 
-    /**
-     * Update trainer specializations.
-     */
+    /** Replaces the photo, bio, specializations and certifications members see. */
     @Transactional
-    public Trainer updateSpecializations(UUID trainerId, String[] specializations) {
-        Trainer trainer = findById(trainerId);
-        trainer.setSpecializations(specializations);
-        return trainerRepository.save(trainer);
+    public TeamTrainerResponse updateProfile(UUID userId, TrainerProfile profile) {
+        Trainer trainer = findInTenant(userId);
+        User user = findUser(userId);
+        trainer.setBio(profile.bio());
+        trainer.setSpecializations(profile.specializations().toArray(String[]::new));
+        trainer.setCertifications(TrainerCertifications.toJson(profile.certifications()));
+        user.setProfilePhotoUrl(profile.photoUrl());
+        return toTeamResponse(trainerRepository.save(trainer), userRepository.save(user));
     }
 
-    /**
-     * Update trainer certifications.
-     */
-    @Transactional
-    public Trainer updateCertifications(UUID trainerId, String certificationsJson) {
-        Trainer trainer = findById(trainerId);
-        trainer.setCertifications(certificationsJson);
-        return trainerRepository.save(trainer);
+    /** Another organisation's trainer reads as missing, so ids reveal nothing. */
+    private Trainer findInTenant(UUID userId) {
+        Trainer trainer = findByUserId(userId);
+        UUID tenantId = TenantContext.getCurrentTenantId();
+        if (tenantId != null && !tenantId.equals(trainer.getOrganisationId())) {
+            throw new ResourceNotFoundException("Trainer", "userId=" + userId);
+        }
+        return trainer;
+    }
+
+    private User findUser(UUID userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
     }
 
     /**

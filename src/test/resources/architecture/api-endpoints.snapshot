@@ -209,6 +209,7 @@ GET /api/trainers
 GET /api/trainers/available
 GET /api/trainers/team
 GET /api/trainers/user/{userId}
+GET /api/trainers/user/{userId}/profile
 GET /api/trainers/{id}
 GET /api/users
 GET /api/users/by-role/{role}
@@ -402,6 +403,7 @@ PUT /api/staff/{id}/wage
 PUT /api/subscriptions/payments/refund-requests/{requestId}/approve
 PUT /api/subscriptions/payments/refund-requests/{requestId}/cancel
 PUT /api/subscriptions/payments/refund-requests/{requestId}/reject
+PUT /api/trainers/user/{userId}/profile
 PUT /api/trainers/{id}/rate
 PUT /api/users/{id}/profile
 PUT /api/whitelabel/gyms/{gymId}

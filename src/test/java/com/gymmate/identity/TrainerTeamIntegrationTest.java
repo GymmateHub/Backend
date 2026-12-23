@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +24,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -220,6 +223,84 @@ class TrainerTeamIntegrationTest extends PostgresIntegrationTest {
                     .andExpect(jsonPath("$.data.commissionRate").value(12.75));
             mockMvc.perform(as(colleague, get("/api/trainers/user/" + zaraUserId))).andExpect(status().isOk());
         }
+    }
+
+    // ---- /api/trainers/user/{userId}/profile ----
+
+    private static final String PROFILE = """
+            {"profilePhotoUrl": " https://cdn.acme.test/new.jpg ", "bio": "Powerlifting coach",
+             "specializations": ["Strength", "strength", "Boxing"], "certifications": ["UKSCA", "First aid"]}
+            """;
+
+    @Test
+    void aTrainerReplacesTheirOwnProfile_andMembersSeeIt() throws Exception {
+        User zara = userRepository.findById(zaraUserId).orElseThrow();
+        String body = mockMvc.perform(as(zara, put(profileOf(zaraUserId))).content(PROFILE))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bio").value("Powerlifting coach"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(new ArrayList<>(JSON.readTree(body).get("data").propertyNames()))
+                .containsExactlyInAnyOrderElementsOf(TEAM_FIELDS);
+
+        mockMvc.perform(as(member, get("/api/trainers/team")))
+                .andExpect(jsonPath("$.data[2].profilePhotoUrl").value("https://cdn.acme.test/new.jpg"))
+                .andExpect(jsonPath("$.data[2].bio").value("Powerlifting coach"))
+                .andExpect(jsonPath("$.data[2].specializations", contains("Strength", "Boxing")))
+                .andExpect(jsonPath("$.data[2].certifications", contains("UKSCA", "First aid")));
+        // Pay is untouched.
+        assertThat(jdbc.queryForObject("SELECT hourly_rate FROM trainers WHERE id = ?", BigDecimal.class,
+                zaraTrainerId)).isEqualByComparingTo("55.50");
+    }
+
+    @Test
+    void anOwnerEditsAndClearsAnyTrainersProfile() throws Exception {
+        User owner = seedUser(orgId, "GYM_OWNER", "Olu", "Owner", "ACTIVE", null);
+        mockMvc.perform(as(owner, put(profileOf(zaraUserId)))
+                        .content("{\"profilePhotoUrl\": \"\", \"bio\": null, \"specializations\": [], \"certifications\": []}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(as(owner, get(profileOf(zaraUserId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.profilePhotoUrl").value(nullValue()))
+                .andExpect(jsonPath("$.data.bio").value(nullValue()))
+                .andExpect(jsonPath("$.data.specializations", hasSize(0)))
+                .andExpect(jsonPath("$.data.certifications", hasSize(0)));
+    }
+
+    @Test
+    void noOneElseEditsAProfile() throws Exception {
+        for (String role : List.of("TRAINER", "MANAGER", "STAFF", "MEMBER")) {
+            User colleague = seedUser(orgId, role, "C", role, "ACTIVE", null);
+            mockMvc.perform(as(colleague, put(profileOf(zaraUserId))).content(PROFILE))
+                    .andExpect(status().isForbidden());
+        }
+        User manager = seedUser(orgId, "MANAGER", "Max", "Manager", "ACTIVE", null);
+        mockMvc.perform(as(manager, get(profileOf(zaraUserId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bio").value("Strength coach"));
+    }
+
+    @Test
+    void anotherOrganisationsTrainerReadsAsMissing() throws Exception {
+        User rivalOwner = seedUser(rivalOrgId, "GYM_OWNER", "Rex", "Rival", "ACTIVE", null);
+        mockMvc.perform(as(rivalOwner, rivalGymId, get(profileOf(zaraUserId)))).andExpect(status().isNotFound());
+        mockMvc.perform(as(rivalOwner, rivalGymId, put(profileOf(zaraUserId))).content(PROFILE))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT bio FROM trainers WHERE id = ?", String.class, zaraTrainerId))
+                .isEqualTo("Strength coach");
+    }
+
+    @Test
+    void aBadProfileIsRefusedWithTheReason() throws Exception {
+        User zara = userRepository.findById(zaraUserId).orElseThrow();
+        mockMvc.perform(as(zara, put(profileOf(zaraUserId))).content(PROFILE.replace("https://", "http://")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("profilePhotoUrl must be an https:// URL"));
+        mockMvc.perform(as(zara, put(profileOf(zaraUserId))).content("{\"bio\": \"Only this\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private static String profileOf(UUID userId) {
+        return "/api/trainers/user/" + userId + "/profile";
     }
 
     // ---- helpers ----

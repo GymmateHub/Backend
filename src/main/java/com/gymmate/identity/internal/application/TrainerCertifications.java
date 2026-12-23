@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Reads a trainer's certifications for display. The column is free-form JSONB (default
+ * Reads a trainer's certifications for display and writes them as a list of names. The column is free-form JSONB (default
  * {@code []}) with no fixed shape, so this accepts an array whose entries are strings, or
  * objects with a string {@code name}, and skips every other entry. Anything that is not a JSON
  * array (null, blank, malformed, an object) reads as no certifications. Names are trimmed and
@@ -19,6 +19,10 @@ final class TrainerCertifications {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private TrainerCertifications() {
+    }
+
+    static String toJson(List<String> names) {
+        return JSON.writeValueAsString(names);
     }
 
     static List<String> displayNames(String certificationsJson) {

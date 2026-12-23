@@ -7,10 +7,12 @@ import com.gymmate.shared.security.Permission;
 import com.gymmate.shared.security.TenantAwareUserDetails;
 import com.gymmate.identity.internal.application.dto.TeamTrainerResponse;
 import com.gymmate.identity.internal.application.dto.TrainerCreateRequest;
+import com.gymmate.identity.internal.application.dto.TrainerProfileUpdateRequest;
 import com.gymmate.identity.internal.application.dto.TrainerResponse;
 import com.gymmate.identity.internal.application.dto.TrainerUpdateRequest;
 import com.gymmate.identity.internal.application.TrainerService;
 import com.gymmate.identity.internal.domain.Trainer;
+import com.gymmate.identity.internal.domain.TrainerProfile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -130,6 +132,27 @@ public class TrainerController {
         return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
+    @GetMapping("/user/{userId}/profile")
+    @PreAuthorize("hasAnyAuthority('staff:view', 'classes:teach')")
+    @Operation(summary = "Get a trainer's public profile",
+            description = "What members see of the trainer: photo, bio, specializations and certifications. No pay details.")
+    public ResponseEntity<ApiResponse<TeamTrainerResponse>> getProfile(@PathVariable UUID userId) {
+        return ResponseEntity.ok(ApiResponse.success(trainerService.findProfile(userId)));
+    }
+
+    @PutMapping("/user/{userId}/profile")
+    @PreAuthorize("hasAnyAuthority('staff:manage', 'classes:teach')")
+    @Operation(summary = "Replace a trainer's public profile",
+            description = "Trainers may only change their own. Every field is replaced: null or blank clears the "
+                    + "photo or bio, [] clears a list. The photo is an https link of at most 500 characters.")
+    public ResponseEntity<ApiResponse<TeamTrainerResponse>> updateProfile(
+            @PathVariable UUID userId, @Valid @RequestBody TrainerProfileUpdateRequest request) {
+        requireSelfOr(Permission.STAFF_MANAGE, userId);
+        TeamTrainerResponse response = trainerService.updateProfile(userId, TrainerProfile.of(
+                request.profilePhotoUrl(), request.bio(), request.specializations(), request.certifications()));
+        return ResponseEntity.ok(ApiResponse.success(response, "Trainer profile updated"));
+    }
+
     @PutMapping("/{id}/rate")
 
     @PreAuthorize("hasAuthority('staff:manage')")
@@ -146,11 +169,7 @@ public class TrainerController {
     @PreAuthorize("hasAnyAuthority('classes:manage', 'classes:teach')")
     @Operation(summary = "Toggle accepting clients", description = "A trainer may only change their own")
     public ResponseEntity<ApiResponse<TrainerResponse>> toggleAcceptingClients(@PathVariable UUID id) {
-        boolean manages = CurrentUser.requirePrincipal().getAuthorities().stream()
-                .anyMatch(a -> Permission.CLASSES_MANAGE.authority().equals(a.getAuthority()));
-        if (!manages && !CurrentUser.requireUserId().equals(trainerService.findById(id).getUserId())) {
-            throw new AccessDeniedException("Trainers can only change their own profile");
-        }
+        requireSelfOr(Permission.CLASSES_MANAGE, trainerService.findById(id).getUserId());
         Trainer trainer = trainerService.toggleAcceptingClients(id);
         TrainerResponse response = TrainerResponse.fromEntity(trainer);
         return ResponseEntity.ok(ApiResponse.success(response, "Accepting clients status toggled"));
@@ -172,5 +191,14 @@ public class TrainerController {
         Trainer trainer = trainerService.deactivate(id);
         TrainerResponse response = TrainerResponse.fromEntity(trainer);
         return ResponseEntity.ok(ApiResponse.success(response, "Trainer deactivated successfully"));
+    }
+
+    /** Lets the trainer whose account is {@code userId} through, and anyone holding {@code permission}. */
+    private static void requireSelfOr(Permission permission, UUID userId) {
+        boolean permitted = CurrentUser.requirePrincipal().getAuthorities().stream()
+                .anyMatch(a -> permission.authority().equals(a.getAuthority()));
+        if (!permitted && !CurrentUser.requireUserId().equals(userId)) {
+            throw new AccessDeniedException("Trainers can only change their own profile");
+        }
     }
 }
