@@ -1,6 +1,7 @@
 package com.gymmate.scheduling.internal.application;
 
 import com.gymmate.scheduling.internal.domain.GymClass;
+import com.gymmate.scheduling.internal.application.port.ClassCategoryRepository;
 import com.gymmate.scheduling.internal.application.port.GymClassRepository;
 import com.gymmate.shared.exception.DomainException;
 import lombok.RequiredArgsConstructor;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -15,11 +17,10 @@ import java.util.UUID;
 @Transactional
 public class GymClassService {
   private final GymClassRepository classRepository;
+  private final ClassCategoryRepository categoryRepository;
 
   public GymClass createClass(GymClass gymClass, UUID gymId) {
-    if (gymClass.getCategoryId() == null) {
-      gymClass.setCategoryId(UUID.randomUUID());
-    }
+    requireGymCategory(gymClass.getCategoryId(), gymId);
     if (classRepository.existsByGymIdAndName(gymId, gymClass.getName())) {
       throw new DomainException("DUPLICATE_CLASS", "Class with this name already exists");
     }
@@ -39,7 +40,24 @@ public class GymClassService {
     existing.updateDetails(gymClass.getName(), gymClass.getDescription(), gymClass.getDurationMinutes());
     existing.updatePricing(gymClass.getPrice(), gymClass.getCreditsRequired());
     existing.updateCapacity(gymClass.getCapacity());
+    if (!Objects.equals(existing.getCategoryId(), gymClass.getCategoryId())) {
+      requireGymCategory(gymClass.getCategoryId(), existing.getGymId());
+      existing.setCategoryId(gymClass.getCategoryId());
+    }
     return classRepository.save(existing);
+  }
+
+  /** A class has one of its own gym's categories, or none. */
+  private void requireGymCategory(UUID categoryId, UUID gymId) {
+    if (categoryId == null) {
+      return;
+    }
+    boolean gymsOwn = categoryRepository.findById(categoryId)
+        .map(category -> gymId != null && gymId.equals(category.getGymId()))
+        .orElse(false);
+    if (!gymsOwn) {
+      throw new DomainException("INVALID_CATEGORY", "Category must be one of the gym's categories");
+    }
   }
 
   public void deleteClass(UUID id) {

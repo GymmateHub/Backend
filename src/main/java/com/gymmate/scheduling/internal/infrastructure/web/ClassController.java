@@ -80,6 +80,10 @@ public class ClassController {
     gc.updateDetails(req.name(), req.description(), req.durationMinutes());
     gc.updatePricing(req.price(), req.creditsRequired());
     gc.updateCapacity(req.capacity());
+    // Leaving categoryId out keeps the category; blank or "general" removes it.
+    if (req.mentionsCategory()) {
+      gc.setCategoryId(req.getParsedCategoryId());
+    }
     GymClass updated = classService.updateClass(gc);
     return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(updated), "Class updated"));
   }
