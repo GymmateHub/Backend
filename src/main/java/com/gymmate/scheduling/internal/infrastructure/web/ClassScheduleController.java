@@ -7,11 +7,13 @@ import com.gymmate.scheduling.internal.application.ClassScheduleService;
 import com.gymmate.scheduling.internal.domain.ClassSchedule;
 import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
+import com.gymmate.shared.security.Permission;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
@@ -43,17 +45,17 @@ public class ClassScheduleController {
   @GetMapping("/{id}")
 
   @PreAuthorize("hasAuthority('classes:view')")
-  public ResponseEntity<ApiResponse<ScheduleResponse>> get(@PathVariable UUID id) {
+  public ResponseEntity<ApiResponse<ScheduleResponse>> get(@PathVariable UUID id, Authentication caller) {
     ClassSchedule s = scheduleService.getSchedule(id);
-    return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(s)));
+    return ResponseEntity.ok(ApiResponse.success(responseFor(caller, s)));
   }
 
   @GetMapping("/gym/{gymId}")
 
   @PreAuthorize("hasAuthority('classes:view')")
-  public ResponseEntity<ApiResponse<List<ScheduleResponse>>> listByGym(@PathVariable UUID gymId) {
+  public ResponseEntity<ApiResponse<List<ScheduleResponse>>> listByGym(@PathVariable UUID gymId, Authentication caller) {
     List<ClassSchedule> list = scheduleService.listByGym(gymId);
-    List<ScheduleResponse> res = list.stream().map(mapper::toResponse).collect(Collectors.toList());
+    List<ScheduleResponse> res = list.stream().map(s -> responseFor(caller, s)).collect(Collectors.toList());
     return ResponseEntity.ok(ApiResponse.success(res));
   }
 
@@ -78,5 +80,16 @@ public class ClassScheduleController {
   public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
     scheduleService.deleteSchedule(id);
     return ResponseEntity.ok(ApiResponse.success(null, "Schedule deleted"));
+  }
+
+  /**
+   * Members read schedules too (classes:view), so the instructor and admin notes go only to staff:
+   * every staff role has bookings:manage, and members don't.
+   */
+  private ScheduleResponse responseFor(Authentication caller, ClassSchedule schedule) {
+    ScheduleResponse response = mapper.toResponse(schedule);
+    boolean staff = caller != null && caller.getAuthorities().stream()
+        .anyMatch(a -> Permission.BOOKINGS_MANAGE.authority().equals(a.getAuthority()));
+    return staff ? response : response.withoutStaffNotes();
   }
 }
