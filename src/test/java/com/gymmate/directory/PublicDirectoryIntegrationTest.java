@@ -113,10 +113,6 @@ class PublicDirectoryIntegrationTest extends PostgresIntegrationTest {
                 VALUES (?, 'Temple Fitness', 'hello@temple.test', '#112233')
                 """, orgId);
         seedGym(orgId, "Iron Temple Annex", city, 2);
-        UUID category = UUID.randomUUID();
-        jdbc.update("INSERT INTO class_categories (id, organisation_id, gym_id, name) VALUES (?, ?, ?, 'Strength')", category, orgId, gymId);
-        jdbc.update("INSERT INTO classes (organisation_id, gym_id, category_id, name, duration_minutes, instructions) VALUES (?, ?, ?, 'Barbell', 60, 'staff-private')", orgId, gymId, category);
-        jdbc.update("INSERT INTO classes (organisation_id, gym_id, name, duration_minutes, is_active) VALUES (?, ?, 'Retired', 60, false)", orgId, gymId);
         jdbc.update("INSERT INTO membership_plans (organisation_id, gym_id, name, price, billing_cycle, stripe_price_id) VALUES (?, ?, 'Monthly', 50, 'monthly', 'price_private')", orgId, gymId);
         jdbc.update("INSERT INTO membership_plans (organisation_id, gym_id, name, price, billing_cycle, is_active) VALUES (?, ?, 'Old', 10, 'monthly', false)", orgId, gymId);
         User trainer = seedUser(orgId, "TRAINER");
@@ -131,13 +127,11 @@ class PublicDirectoryIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.data.location.name").value("Iron Temple"))
                 .andExpect(jsonPath("$.data.location.street").value("1 Main St"))
                 .andExpect(jsonPath("$.data.otherLocations[*].name", contains("Iron Temple Annex")))
-                .andExpect(jsonPath("$.data.classes[*].name", contains("Barbell")))
-                .andExpect(jsonPath("$.data.classes[0].category").value("Strength"))
                 .andExpect(jsonPath("$.data.plans[*].name", contains("Monthly")))
                 .andExpect(jsonPath("$.data.trainers[*].bio", contains("Lifts")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("private", "987.65", trainer.getEmail(), trainer.getId().toString(),
-                gymId.toString(), category.toString(), "\"id\"", "organisationId", "Id\"");
+                gymId.toString(), "\"id\"", "organisationId", "Id\"");
 
         String results = search(city).andReturn().getResponse().getContentAsString();
         assertThat(results).doesNotContain("private", gymId.toString(), "\"id\"", "Id\"");
@@ -154,7 +148,7 @@ class PublicDirectoryIntegrationTest extends PostgresIntegrationTest {
         assertThat(card.propertyNames()).containsExactlyInAnyOrder("code", "name", "logoUrl", "photoUrl", "city",
                 "state", "country", "facilities", "locations");
         assertThat(page.propertyNames()).containsExactlyInAnyOrder("code", "name", "logoUrl", "primaryColor",
-                "secondaryColor", "supportEmail", "supportPhone", "location", "otherLocations", "classes", "plans", "trainers");
+                "secondaryColor", "supportEmail", "supportPhone", "location", "otherLocations", "plans", "trainers");
         assertThat(page.get("location").propertyNames()).containsExactlyInAnyOrder("name", "description", "street",
                 "city", "state", "postalCode", "country", "website", "currency", "businessHours", "galleryUrls", "facilities");
     }

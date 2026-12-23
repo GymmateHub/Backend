@@ -1,6 +1,5 @@
 package com.gymmate.scheduling.api;
 
-import com.gymmate.scheduling.api.dto.ClassInfo;
 import com.gymmate.shared.constants.BookingStatus;
 
 import java.time.LocalDateTime;
@@ -15,9 +14,6 @@ import java.util.UUID;
  * DTOs yet).
  */
 public interface ClassesFacade {
-
-    /** The active classes the gym teaches, by name. */
-    List<ClassInfo> listActiveClasses(UUID gymId);
 
     long countByGymId(UUID gymId);
 
