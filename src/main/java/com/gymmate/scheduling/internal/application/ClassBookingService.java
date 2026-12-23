@@ -8,7 +8,6 @@ import com.gymmate.scheduling.internal.application.port.ClassScheduleRepository;
 import com.gymmate.scheduling.internal.application.port.GymClassRepository;
 import com.gymmate.membership.api.MembershipApi;
 import com.gymmate.organisation.api.OrganisationApi;
-import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.shared.constants.BookingStatus;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
@@ -17,12 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DateTimeException;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -37,9 +32,6 @@ public class ClassBookingService {
   private final MembershipApi membershipApi;
   private final OrganisationApi organisationApi;
 
-  /** The last place on earth where a given wall-clock time comes round. */
-  private static final ZoneId LATEST_ZONE = ZoneOffset.ofHours(-12);
-
   /**
    * Books a place. A full session takes no more bookings, and booking closes when it starts.
    */
@@ -51,7 +43,7 @@ public class ClassBookingService {
     if (!schedule.isScheduled()) {
       throw new DomainException("SCHEDULE_NOT_AVAILABLE", "Class schedule is not open for booking");
     }
-    if (!schedule.getStartTime().isAfter(nowAt(gymId))) {
+    if (!schedule.getStartTime().isAfter(GymTime.earliestNow(organisationApi.findGym(gymId)))) {
       throw new DomainException("SCHEDULE_STARTED", "This class has already started");
     }
 
@@ -140,27 +132,6 @@ public class ClassBookingService {
       capacity = gymClass.getCapacity();
     }
     return capacity == null ? Integer.MAX_VALUE : capacity;
-  }
-
-  /**
-   * The gym's wall-clock time, which is what session times are stored in. UTC is what a gym
-   * has when nobody set its time zone, so it counts as unknown: then a session has started
-   * only once that time has passed everywhere, and no gym's booking closes too early.
-   */
-  private LocalDateTime nowAt(UUID gymId) {
-    return LocalDateTime.now(organisationApi.findGym(gymId)
-        .map(GymSummary::timezone)
-        .filter(zone -> !zone.isBlank() && !"UTC".equalsIgnoreCase(zone))
-        .flatMap(ClassBookingService::zone)
-        .orElse(LATEST_ZONE));
-  }
-
-  private static Optional<ZoneId> zone(String id) {
-    try {
-      return Optional.of(ZoneId.of(id));
-    } catch (DateTimeException e) {
-      return Optional.empty();
-    }
   }
 
   public ClassBooking checkIn(UUID bookingId) {

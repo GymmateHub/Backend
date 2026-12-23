@@ -1,3 +1,5 @@
+DELETE /api/challenges/{id}
+DELETE /api/challenges/{id}/join
 DELETE /api/class-categories/{id}
 DELETE /api/class-schedules/{id}
 DELETE /api/classes/{id}
@@ -43,6 +45,10 @@ GET /api/auth/register/join-code
 GET /api/bookings/member/{memberId}
 GET /api/bookings/schedule/{scheduleId}
 GET /api/bookings/{id}
+GET /api/challenges/gym/{gymId}
+GET /api/challenges/mine
+GET /api/challenges/{id}
+GET /api/challenges/{id}/participants
 GET /api/class-categories/gym/{gymId}
 GET /api/class-categories/{id}
 GET /api/class-schedules/gym/{gymId}
@@ -256,6 +262,8 @@ POST /api/auth/register/resend-otp
 POST /api/auth/register/verify-otp
 POST /api/auth/switch-gym/{gymId}
 POST /api/bookings
+POST /api/challenges/gym/{gymId}
+POST /api/challenges/{id}/join
 POST /api/class-categories
 POST /api/class-schedules
 POST /api/classes
@@ -339,6 +347,7 @@ POST /api/workouts
 PUT /api/bookings/{id}/cancel
 PUT /api/bookings/{id}/check-in
 PUT /api/bookings/{id}/check-out
+PUT /api/challenges/{id}
 PUT /api/class-categories/{id}
 PUT /api/class-schedules/{id}
 PUT /api/classes/{id}
