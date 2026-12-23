@@ -51,6 +51,32 @@ public record OwnerRegistrationRequest(
 
         @SafeHtml
         String country) {
+
+    /**
+     * Forms send fields as typed: a phone keyboard adds a space after an autocompleted word, and an
+     * optional field left empty arrives as "". So the ends are trimmed (not the password's), and an
+     * empty optional field counts as not given, which the service fills with its default.
+     */
+    public OwnerRegistrationRequest {
+        email = trim(email);
+        firstName = trim(firstName);
+        lastName = trim(lastName);
+        phone = emptyToNull(phone);
+        organisationName = emptyToNull(organisationName);
+        gymName = emptyToNull(gymName);
+        timezone = emptyToNull(timezone);
+        country = emptyToNull(country);
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.strip();
+    }
+
+    private static String emptyToNull(String value) {
+        String trimmed = trim(value);
+        return trimmed == null || trimmed.isEmpty() ? null : trimmed;
+    }
+
     public UserRole role() {
         return UserRole.GYM_OWNER;
     }
