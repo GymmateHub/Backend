@@ -15,9 +15,12 @@ management:
     mail:
       enabled: false
 
+# The OpenAPI spec and Scalar page are served in production only when APP_DOCS_ENABLED=true, and then
+# only behind HTTP Basic auth (APP_DOCS_USERNAME / APP_DOCS_PASSWORD, see DocsSecurityConfig). With no
+# password set they stay locked to platform admins.
 springdoc:
   api-docs:
-    enabled: false
+    enabled: ${APP_DOCS_ENABLED:false}
   show-actuator: false
 
 logging:
