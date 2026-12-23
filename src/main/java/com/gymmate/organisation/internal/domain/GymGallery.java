@@ -1,12 +1,10 @@
 package com.gymmate.organisation.internal.domain;
 
+import com.gymmate.shared.domain.HttpsUrl;
 import com.gymmate.shared.exception.DomainException;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -25,7 +23,7 @@ import java.util.Set;
 public final class GymGallery {
 
     public static final int MAX_IMAGES = 12;
-    public static final int MAX_URL_LENGTH = 500;
+    public static final int MAX_URL_LENGTH = HttpsUrl.MAX_LENGTH;
 
     private GymGallery() {
     }
@@ -51,30 +49,10 @@ public final class GymGallery {
     }
 
     private static String validUrl(String raw, int index) {
-        String position = "galleryUrls[" + index + "]";
-        if (raw == null || raw.isBlank()) {
-            throw new DomainException("INVALID_GALLERY_URL", position + " is blank");
-        }
-        String url = raw.strip();
-        if (url.length() > MAX_URL_LENGTH) {
-            throw new DomainException("INVALID_GALLERY_URL",
-                    position + " is longer than " + MAX_URL_LENGTH + " characters");
-        }
-        URI uri;
-        try {
-            uri = new URI(url);
-        } catch (URISyntaxException e) {
-            throw new DomainException("INVALID_GALLERY_URL", position + " is not a valid URL");
-        }
-        if (uri.getScheme() == null || !"https".equals(uri.getScheme().toLowerCase(Locale.ROOT))) {
-            throw new DomainException("INVALID_GALLERY_URL", position + " must be an https:// URL");
-        }
-        // getHost() is null for authorities java.net.URI can't parse as a host name (an
-        // underscore, for one), so any non-blank authority counts as a host.
-        String authority = uri.getHost() != null ? uri.getHost() : uri.getRawAuthority();
-        if (authority == null || authority.isBlank()) {
-            throw new DomainException("INVALID_GALLERY_URL", position + " must be an https:// URL with a host");
-        }
+        String url = raw == null ? null : raw.strip();
+        HttpsUrl.problemWith(url).ifPresent(problem -> {
+            throw new DomainException("INVALID_GALLERY_URL", "galleryUrls[" + index + "] " + problem);
+        });
         return url;
     }
 }
