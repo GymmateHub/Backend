@@ -1,10 +1,12 @@
 package com.gymmate.identity.internal.infrastructure.persistence;
 
 import com.gymmate.shared.infrastructure.persistence.JpaDomainRepositoryAdapter;
+import com.gymmate.identity.api.dto.MemberName;
 import com.gymmate.identity.internal.domain.Member;
 import com.gymmate.shared.constants.MemberStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +46,13 @@ public class MemberRepositoryAdapter extends JpaDomainRepositoryAdapter<Member, 
     @Override
     public List<Member> findByOrganisationIdAndGymId(UUID organisationId, UUID gymId) {
         return this.<List<Member>>fromJpa(jpaRepository.findByOrganisationIdAndGymId(organisationId, gymId));
+    }
+
+    @Override
+    public List<MemberName> findNames(UUID organisationId, Collection<UUID> memberIds) {
+        return jpaRepository.findNames(organisationId, memberIds).stream()
+                .map(n -> new MemberName(n.getId(), n.getFirstName(), n.getLastName()))
+                .toList();
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.gymmate.shared.infrastructure.persistence.JpaDomainRepositoryAdapter;
 import com.gymmate.scheduling.internal.domain.ClassSchedule;
 import com.gymmate.shared.constants.ClassScheduleStatus;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import com.gymmate.scheduling.internal.application.port.ClassScheduleRepository;
@@ -22,6 +23,11 @@ public class ClassScheduleRepositoryAdapter extends JpaDomainRepositoryAdapter<C
 
     public ClassScheduleRepositoryAdapter(ClassScheduleJpaRepository jpaRepository, DomainPersistenceContexts contexts) {
         super(jpaRepository, contexts);
+    }
+
+    @Override
+    public List<ClassSchedule> findByIds(Collection<UUID> ids) {
+        return this.<List<ClassSchedule>>fromJpa(jpaRepository.findByIds(ids));
     }
 
     @Override

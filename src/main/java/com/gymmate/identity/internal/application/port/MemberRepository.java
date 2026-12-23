@@ -1,11 +1,13 @@
 package com.gymmate.identity.internal.application.port;
 
 import com.gymmate.shared.application.port.DomainRepository;
+import com.gymmate.identity.api.dto.MemberName;
 import com.gymmate.identity.internal.domain.Member;
 import com.gymmate.shared.constants.MemberStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +39,9 @@ public interface MemberRepository extends DomainRepository<Member, UUID> {
      * Find members by organisation and gym.
      */
     List<Member> findByOrganisationIdAndGymId(UUID organisationId, UUID gymId);
+
+    /** Names of these members, whichever gym they belong to. */
+    List<MemberName> findNames(UUID organisationId, Collection<UUID> memberIds);
 
     // ========== User lookup ==========
 

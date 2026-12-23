@@ -1,9 +1,11 @@
 package com.gymmate.scheduling.internal.infrastructure.web;
 
 import com.gymmate.scheduling.internal.application.dto.BookingResponse;
+import com.gymmate.scheduling.internal.application.dto.MemberBookingResponse;
 import com.gymmate.scheduling.internal.application.dto.CreateBookingRequest;
 import com.gymmate.scheduling.internal.application.ClassBookingCoordinator;
 import com.gymmate.scheduling.internal.application.ClassBookingService;
+import com.gymmate.scheduling.internal.application.ClassReviewService;
 import com.gymmate.scheduling.internal.domain.ClassBooking;
 import com.gymmate.shared.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,6 +29,7 @@ public class ClassBookingController {
 
   private final ClassBookingService bookingService;
   private final ClassBookingCoordinator bookingCoordinator;
+  private final ClassReviewService reviewService;
 
   @PostMapping
 
@@ -48,10 +51,8 @@ public class ClassBookingController {
   @GetMapping("/member/{memberId}")
 
   @PreAuthorize("hasAnyAuthority('bookings:manage', 'classes:teach', 'self:service') and @bookingAccess.canAccessMember(#memberId)")
-  public ResponseEntity<ApiResponse<List<BookingResponse>>> getBookingsByMember(@PathVariable UUID memberId) {
-    List<ClassBooking> bookings = bookingService.getBookingsByMember(memberId);
-    List<BookingResponse> res = bookings.stream().map(BookingResponse::from).collect(Collectors.toList());
-    return ResponseEntity.ok(ApiResponse.success(res));
+  public ResponseEntity<ApiResponse<List<MemberBookingResponse>>> getBookingsByMember(@PathVariable UUID memberId) {
+    return ResponseEntity.ok(ApiResponse.success(reviewService.withReviews(memberId, bookingService.getBookingsByMember(memberId))));
   }
 
   @GetMapping("/schedule/{scheduleId}")

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -79,4 +80,8 @@ public interface ClassScheduleJpaRepository extends JpaRepository<ClassScheduleJ
     @Modifying
     @Query(nativeQuery = true, value = "UPDATE class_schedules SET booked_count = GREATEST(booked_count - 1, 0) WHERE id = :id")
     int decrementBookedCount(@Param("id") UUID id);
+
+    // Native, so sessions at every gym of the organisation are found.
+    @Query(nativeQuery = true, value = "SELECT * FROM class_schedules WHERE id IN (:ids)")
+    List<ClassScheduleJpaEntity> findByIds(@Param("ids") Collection<UUID> ids);
 }

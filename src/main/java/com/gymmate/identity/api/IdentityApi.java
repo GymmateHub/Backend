@@ -3,6 +3,7 @@ package com.gymmate.identity.api;
 import java.util.List;
 import com.gymmate.identity.api.dto.TeamTrainer;
 import com.gymmate.identity.api.dto.AccessTokenClaims;
+import com.gymmate.identity.api.dto.MemberName;
 import com.gymmate.identity.api.dto.MemberProfile;
 import com.gymmate.identity.api.dto.NewUserRegistration;
 import com.gymmate.identity.api.dto.UserResponse;
@@ -54,6 +55,9 @@ public interface IdentityApi {
 
     /** @throws com.gymmate.shared.exception.ResourceNotFoundException if the user has no member profile */
     MemberProfile getMemberByUserId(UUID userId);
+
+    /** Names of the caller's organisation's members; ids it doesn't have are left out. */
+    List<MemberName> findMemberNames(Collection<UUID> memberIds);
 
     MemberProfile updateMemberFitnessGoals(UUID memberId, String[] fitnessGoals, String experienceLevel);
 
