@@ -13,7 +13,9 @@ import java.util.UUID;
 @Repository
 public interface ClassScheduleJpaRepository extends JpaRepository<ClassScheduleJpaEntity, UUID> {
 
-    @Query("SELECT cs FROM ClassSchedule cs WHERE cs.gymId = :gymId")
+    // Each schedule stores its gym. These finders used to reach it through the class's category, which
+    // hid every session of a class with no category, or with a category that isn't the gym's.
+    @Query("SELECT cs FROM ClassSchedule cs WHERE cs.gymId = :gymId ORDER BY cs.startTime")
     List<ClassScheduleJpaEntity> findByGymId(@Param("gymId") UUID gymId);
 
     List<ClassScheduleJpaEntity> findByClassId(UUID classId);

@@ -43,12 +43,15 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
     @Query("SELECT COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.status = :status AND cb.bookingDate BETWEEN :startDate AND :endDate")
     long countByGymIdAndStatusAndDateRange(@Param("gymId") UUID gymId, @Param("status") BookingStatus status, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT gc.name, COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id JOIN GymClass gc ON cs.classId = gc.id WHERE cs.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY gc.name ORDER BY COUNT(cb) DESC")
+    // Filtered on the booking's own gym, like the other reports here, not through the class's category.
+    @Query("SELECT gc.name, COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id JOIN GymClass gc ON cs.classId = gc.id WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY gc.name ORDER BY COUNT(cb) DESC")
     List<Object[]> countBookingsByClassForGym(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT FUNCTION('DAYOFWEEK', cb.bookingDate), COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY FUNCTION('DAYOFWEEK', cb.bookingDate)")
+    // HQL's own date functions: FUNCTION('DAYOFWEEK') and FUNCTION('HOUR') called SQL functions Postgres
+    // doesn't have, so these reports always failed. "day of week" counts 1 (Sunday) to 7 on every database.
+    @Query("SELECT extract(day of week from cb.bookingDate), COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY extract(day of week from cb.bookingDate)")
     List<Object[]> countBookingsByDayOfWeek(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT FUNCTION('HOUR', cs.startTime), COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cs.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY FUNCTION('HOUR', cs.startTime)")
+    @Query("SELECT hour(cs.startTime), COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY hour(cs.startTime)")
     List<Object[]> countBookingsByTimeSlot(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 }
