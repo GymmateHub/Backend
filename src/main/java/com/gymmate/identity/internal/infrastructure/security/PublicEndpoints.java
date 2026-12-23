@@ -31,6 +31,8 @@ public final class PublicEndpoints {
     };
 
     public static final String[] GET = {
+            // the member app checks a gym's join code before registration
+            "/api/auth/register/join-code",
             "/api/auth/invite/validate",
             // one-click unsubscribe link in emails
             "/api/webhooks/ses/unsubscribe",
