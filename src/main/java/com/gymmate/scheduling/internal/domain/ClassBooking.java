@@ -51,9 +51,6 @@ public class ClassBooking extends GymScopedEntity {
   // Notes
   private String memberNotes;
 
-  // Waitlist tracking
-  private Integer waitlistPosition;
-
   public void checkIn() {
     this.checkedInAt = LocalDateTime.now();
     this.status = BookingStatus.CONFIRMED;
@@ -72,10 +69,6 @@ public class ClassBooking extends GymScopedEntity {
 
   public void markNoShow() {
     this.status = BookingStatus.NO_SHOW;
-  }
-
-  public void waitlist() {
-    this.status = BookingStatus.WAITLISTED;
   }
 
   public boolean isConfirmed() {

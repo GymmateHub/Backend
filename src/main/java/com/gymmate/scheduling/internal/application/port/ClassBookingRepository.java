@@ -13,8 +13,6 @@ public interface ClassBookingRepository extends DomainRepository<ClassBooking, U
 
   List<ClassBooking> findUpcomingByMemberId(UUID memberId, LocalDateTime fromDate);
 
-  List<ClassBooking> findWaitlistByScheduleId(UUID scheduleId);
-
   long countConfirmedByScheduleId(UUID scheduleId);
 
   List<ClassBooking> findByGymId(UUID gymId);

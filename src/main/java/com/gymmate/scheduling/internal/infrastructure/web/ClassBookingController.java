@@ -31,7 +31,7 @@ public class ClassBookingController {
   @PostMapping
 
   @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessMember(#request.memberId()) and @bookingAccess.canAccessGym(#request.gymId())")
-  @Operation(summary = "Create booking", description = "Book a class or join waitlist if full")
+  @Operation(summary = "Create booking", description = "Book a place in a session. Refused when it is full or has started")
   public ResponseEntity<ApiResponse<BookingResponse>> createBooking(@Valid @RequestBody CreateBookingRequest request) {
     ClassBooking booking = bookingCoordinator.createBooking(request.gymId(), request.memberId(), request.scheduleId(), request.memberNotes());
     return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(BookingResponse.from(booking), "Booking created"));
@@ -60,16 +60,6 @@ public class ClassBookingController {
   public ResponseEntity<ApiResponse<List<BookingResponse>>> getBookingsBySchedule(@PathVariable UUID scheduleId) {
     List<ClassBooking> bookings = bookingService.getBookingsBySchedule(scheduleId);
     List<BookingResponse> res = bookings.stream().map(BookingResponse::from).collect(Collectors.toList());
-    return ResponseEntity.ok(ApiResponse.success(res));
-  }
-
-  @GetMapping("/schedule/{scheduleId}/waitlist")
-
-  @PreAuthorize("hasAuthority('bookings:manage')")
-  @Operation(summary = "Get waitlist", description = "Get ordered waitlist for a class schedule")
-  public ResponseEntity<ApiResponse<List<BookingResponse>>> getWaitlist(@PathVariable UUID scheduleId) {
-    List<ClassBooking> waitlist = bookingService.getWaitlist(scheduleId);
-    List<BookingResponse> res = waitlist.stream().map(BookingResponse::from).collect(Collectors.toList());
     return ResponseEntity.ok(ApiResponse.success(res));
   }
 

@@ -33,7 +33,7 @@ src/main/java/com/gymmate/
 ├── organisation/   # Organisations and gyms
 ├── billing/        # Payments, Stripe, platform subscriptions
 ├── membership/     # Plans, memberships, freezes, member invoices
-├── scheduling/     # Classes, bookings, waitlists
+├── scheduling/     # Classes, bookings
 ├── access/         # Door access, credentials, check-in
 ├── health/         # Workouts, health metrics, goals
 ├── retail/         # Inventory, equipment, point of sale

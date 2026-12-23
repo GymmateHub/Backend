@@ -42,7 +42,6 @@ GET /api/auth/invite/validate
 GET /api/auth/register/join-code
 GET /api/bookings/member/{memberId}
 GET /api/bookings/schedule/{scheduleId}
-GET /api/bookings/schedule/{scheduleId}/waitlist
 GET /api/bookings/{id}
 GET /api/class-categories/gym/{gymId}
 GET /api/class-categories/{id}

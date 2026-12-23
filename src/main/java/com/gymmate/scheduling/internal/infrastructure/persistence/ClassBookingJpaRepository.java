@@ -30,10 +30,7 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
     @Query("SELECT COUNT(cb) FROM ClassBooking cb WHERE cb.classScheduleId = :scheduleId AND cb.status = 'CONFIRMED'")
     long countConfirmedByScheduleId(@Param("scheduleId") UUID scheduleId);
 
-    @Query("SELECT cb FROM ClassBooking cb WHERE cb.classScheduleId = :scheduleId AND cb.status = 'WAITLISTED' ORDER BY cb.bookingDate")
-    List<ClassBookingJpaEntity> findWaitlistByScheduleId(@Param("scheduleId") UUID scheduleId);
-
-    @Query("SELECT cb FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cb.memberId = :memberId AND cs.startTime >= :fromDate AND cb.status IN ('CONFIRMED', 'WAITLISTED') ORDER BY cs.startTime")
+    @Query("SELECT cb FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cb.memberId = :memberId AND cs.startTime >= :fromDate AND cb.status = 'CONFIRMED' ORDER BY cs.startTime")
     List<ClassBookingJpaEntity> findUpcomingByMemberId(@Param("memberId") UUID memberId, @Param("fromDate") LocalDateTime fromDate);
 
     @Query("SELECT COUNT(cb) > 0 FROM ClassBooking cb WHERE cb.classScheduleId = :scheduleId AND cb.memberId = :memberId AND cb.status <> 'CANCELLED'")
@@ -46,12 +43,12 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
     @Query("SELECT COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.status = :status AND cb.bookingDate BETWEEN :startDate AND :endDate")
     long countByGymIdAndStatusAndDateRange(@Param("gymId") UUID gymId, @Param("status") BookingStatus status, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT gc.name, COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id JOIN GymClass gc ON cs.classId = gc.id JOIN ClassCategory cc ON gc.categoryId = cc.id WHERE cc.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY gc.name ORDER BY COUNT(cb) DESC")
+    @Query("SELECT gc.name, COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id JOIN GymClass gc ON cs.classId = gc.id WHERE cs.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY gc.name ORDER BY COUNT(cb) DESC")
     List<Object[]> countBookingsByClassForGym(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
     @Query("SELECT FUNCTION('DAYOFWEEK', cb.bookingDate), COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY FUNCTION('DAYOFWEEK', cb.bookingDate)")
     List<Object[]> countBookingsByDayOfWeek(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
-    @Query("SELECT FUNCTION('HOUR', cs.startTime), COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id JOIN GymClass gc ON cs.classId = gc.id JOIN ClassCategory cc ON gc.categoryId = cc.id WHERE cc.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY FUNCTION('HOUR', cs.startTime)")
+    @Query("SELECT FUNCTION('HOUR', cs.startTime), COUNT(cb) FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cs.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate GROUP BY FUNCTION('HOUR', cs.startTime)")
     List<Object[]> countBookingsByTimeSlot(@Param("gymId") UUID gymId, @Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 }

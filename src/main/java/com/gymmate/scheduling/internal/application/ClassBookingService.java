@@ -7,18 +7,22 @@ import com.gymmate.scheduling.internal.application.port.ClassBookingRepository;
 import com.gymmate.scheduling.internal.application.port.ClassScheduleRepository;
 import com.gymmate.scheduling.internal.application.port.GymClassRepository;
 import com.gymmate.membership.api.MembershipApi;
-import com.gymmate.notification.api.event.WaitlistPromotedEvent;
+import com.gymmate.organisation.api.OrganisationApi;
+import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.shared.constants.BookingStatus;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -31,10 +35,13 @@ public class ClassBookingService {
   private final ClassScheduleRepository scheduleRepository;
   private final GymClassRepository classRepository;
   private final MembershipApi membershipApi;
-  private final ApplicationEventPublisher eventPublisher;
+  private final OrganisationApi organisationApi;
+
+  /** The last place on earth where a given wall-clock time comes round. */
+  private static final ZoneId LATEST_ZONE = ZoneOffset.ofHours(-12);
 
   /**
-   * Create a booking. If capacity reached, place on waitlist with position tracking.
+   * Books a place. A full session takes no more bookings, and booking closes when it starts.
    */
   public ClassBooking createBooking(UUID gymId, UUID memberId, UUID scheduleId, String memberNotes) {
     // validate schedule
@@ -43,6 +50,9 @@ public class ClassBookingService {
 
     if (!schedule.isScheduled()) {
       throw new DomainException("SCHEDULE_NOT_AVAILABLE", "Class schedule is not open for booking");
+    }
+    if (!schedule.getStartTime().isAfter(nowAt(gymId))) {
+      throw new DomainException("SCHEDULE_STARTED", "This class has already started");
     }
 
     // prevent duplicate booking; a cancelled one doesn't stop the member booking again
@@ -53,39 +63,32 @@ public class ClassBookingService {
     // Atomically claim a seat: the conditional UPDATE only succeeds while
     // bookedCount < capacity, closing the read-then-write race the old
     // countConfirmedByScheduleId check had. A caller should hold the Redisson lock
-    // (see ClassBookingCoordinator) so this rarely needs to fall back to waitlisting
-    // under contention, but the DB is the actual guarantee either way — the trigger
+    // (see ClassBookingCoordinator) so members rarely race for the last seat, but the DB is the actual guarantee either way — the trigger
     // in V13__Booking_Capacity_Constraints.sql rejects any bookedCount > capacity that
     // slips through regardless of caller behavior.
     int effectiveCapacity = resolveEffectiveCapacity(schedule);
     boolean hasSpace = effectiveCapacity > 0
         && scheduleRepository.incrementBookedCountIfCapacityAvailable(scheduleId, effectiveCapacity) == 1;
 
+    if (!hasSpace) {
+      throw new DomainException("CLASS_FULL", "This class is full");
+    }
+
     ClassBooking booking = ClassBooking.builder()
       .memberId(memberId)
       .classScheduleId(scheduleId)
       .memberNotes(memberNotes)
+      .status(BookingStatus.CONFIRMED)
       .build();
 
-    if (hasSpace) {
-      booking.setStatus(BookingStatus.CONFIRMED);
-
-      // attempt to deduct membership credit if present
-      if (membershipApi.consumeClassCredit(memberId)) {
-        booking.setCreditsUsed(1);
-      }
-
-    } else {
-      booking.setStatus(BookingStatus.WAITLISTED);
-      // Calculate waitlist position: count existing waitlisted bookings + 1
-      List<ClassBooking> existingWaitlist = bookingRepository.findWaitlistByScheduleId(scheduleId);
-      booking.setWaitlistPosition(existingWaitlist.size() + 1);
+    // attempt to deduct membership credit if present
+    if (membershipApi.consumeClassCredit(memberId)) {
+      booking.setCreditsUsed(1);
     }
 
     booking.setBookingDate(LocalDateTime.now());
     ClassBooking saved = bookingRepository.save(booking);
-    log.info("Created booking {} for schedule {} member {} status={} waitlistPos={}",
-      saved.getId(), scheduleId, memberId, saved.getStatus(), saved.getWaitlistPosition());
+    log.info("Created booking {} for schedule {} member {}", saved.getId(), scheduleId, memberId);
     return saved;
   }
 
@@ -102,13 +105,8 @@ public class ClassBookingService {
     return bookingRepository.findByClassScheduleId(scheduleId);
   }
 
-  public List<ClassBooking> getWaitlist(UUID scheduleId) {
-    return bookingRepository.findWaitlistByScheduleId(scheduleId);
-  }
-
   /**
-   * Cancel a booking. If a confirmed booking is cancelled, promote first waitlisted
-   * booking to confirmed and re-number remaining waitlist positions.
+   * Cancels a booking. A confirmed one frees its place for someone else to book.
    */
   public ClassBooking cancelBooking(UUID bookingId, String reason) {
     ClassBooking booking = getBooking(bookingId);
@@ -118,61 +116,12 @@ public class ClassBookingService {
     }
 
     boolean wasConfirmed = booking.getStatus() == BookingStatus.CONFIRMED;
-    boolean wasWaitlisted = booking.getStatus() == BookingStatus.WAITLISTED;
     booking.cancel(reason);
-    booking.setWaitlistPosition(null); // Clear waitlist position on cancel
     bookingRepository.save(booking);
 
     if (wasConfirmed) {
       // Release the seat this booking held.
       scheduleRepository.decrementBookedCount(booking.getClassScheduleId());
-
-      // promote first waitlisted
-      List<ClassBooking> waitlist = bookingRepository.findWaitlistByScheduleId(booking.getClassScheduleId());
-      if (!waitlist.isEmpty()) {
-        ClassSchedule schedule = scheduleRepository.findById(booking.getClassScheduleId())
-            .orElseThrow(() -> new ResourceNotFoundException("ClassSchedule", booking.getClassScheduleId().toString()));
-        int effectiveCapacity = resolveEffectiveCapacity(schedule);
-
-        // Re-claim the seat we just freed for the promoted booking. If a concurrent
-        // createBooking beat us to it (rare — decrement/promote isn't itself locked),
-        // this returns 0 and the waitlisted booking simply stays waitlisted for the
-        // next cancellation to pick up, rather than being confirmed without a seat.
-        boolean seatClaimed = effectiveCapacity > 0
-            && scheduleRepository.incrementBookedCountIfCapacityAvailable(booking.getClassScheduleId(), effectiveCapacity) == 1;
-
-        if (seatClaimed) {
-          ClassBooking first = waitlist.get(0);
-          first.setStatus(BookingStatus.CONFIRMED);
-          first.setWaitlistPosition(null); // No longer on waitlist
-          // consume membership credit if any
-          if (membershipApi.consumeClassCredit(first.getMemberId())) {
-            first.setCreditsUsed(1);
-          }
-          bookingRepository.save(first);
-          log.info("Promoted waitlist booking {} to confirmed", first.getId());
-
-          // Notify member they've been promoted from waitlist
-          try {
-            eventPublisher.publishEvent(new WaitlistPromotedEvent(
-                    first.getOrganisationId(),
-                    first.getGymId(),
-                    first.getMemberId(),
-                    first.getId(),
-                    first.getClassScheduleId()));
-          } catch (Exception e) {
-            log.warn("Failed to publish WaitlistPromotedEvent for booking {}: {}", first.getId(), e.getMessage());
-          }
-        } else {
-          log.warn("Seat for schedule {} was reclaimed elsewhere before waitlist promotion could run", booking.getClassScheduleId());
-        }
-
-        // Re-number remaining waitlist positions
-        renumberWaitlist(booking.getClassScheduleId());
-      }
-    } else if (wasWaitlisted) {
-      // Re-number waitlist after a waitlisted booking is removed
-      renumberWaitlist(booking.getClassScheduleId());
     }
 
     return booking;
@@ -194,16 +143,24 @@ public class ClassBookingService {
   }
 
   /**
-   * Re-number waitlist positions sequentially starting from 1.
+   * The gym's wall-clock time, which is what session times are stored in. UTC is what a gym
+   * has when nobody set its time zone, so it counts as unknown: then a session has started
+   * only once that time has passed everywhere, and no gym's booking closes too early.
    */
-  private void renumberWaitlist(UUID scheduleId) {
-    List<ClassBooking> waitlist = bookingRepository.findWaitlistByScheduleId(scheduleId);
-    for (int i = 0; i < waitlist.size(); i++) {
-      ClassBooking wb = waitlist.get(i);
-      wb.setWaitlistPosition(i + 1);
-      bookingRepository.save(wb);
+  private LocalDateTime nowAt(UUID gymId) {
+    return LocalDateTime.now(organisationApi.findGym(gymId)
+        .map(GymSummary::timezone)
+        .filter(zone -> !zone.isBlank() && !"UTC".equalsIgnoreCase(zone))
+        .flatMap(ClassBookingService::zone)
+        .orElse(LATEST_ZONE));
+  }
+
+  private static Optional<ZoneId> zone(String id) {
+    try {
+      return Optional.of(ZoneId.of(id));
+    } catch (DateTimeException e) {
+      return Optional.empty();
     }
-    log.debug("Re-numbered {} waitlist entries for schedule {}", waitlist.size(), scheduleId);
   }
 
   public ClassBooking checkIn(UUID bookingId) {
