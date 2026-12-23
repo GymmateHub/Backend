@@ -1,6 +1,9 @@
 server:
   port: ${APP_PORT:8080}
-  forward-headers-strategy: framework
+  # Tomcat reads X-Forwarded-For from the right, past private addresses only, so a caller can't
+  # choose their own address. "framework" takes the first entry, which the caller writes.
+  # ClientIpFilter then turns a Cloudflare address into the visitor's.
+  forward-headers-strategy: native
 
 management:
   endpoints:

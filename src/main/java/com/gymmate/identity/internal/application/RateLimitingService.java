@@ -1,6 +1,5 @@
 package com.gymmate.identity.internal.application;
 
-import com.gymmate.billing.internal.infrastructure.config.RateLimitConfig;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -16,7 +15,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class RateLimitingService {
 
+  /** How long to count in memory after Redis fails, so requests don't each wait for it to time out. */
+  private static final Duration REDIS_RETRY = Duration.ofSeconds(10);
+
   private final StringRedisTemplate stringRedisTemplate;
+  private final LocalRateLimiter localLimiter = new LocalRateLimiter();
+  private volatile long redisRetryAt = 0;
 
   private static final String RATE_LIMIT_PREFIX = "rate_limit:";
   private static final String IP_RATE_LIMIT_PREFIX = "ip_rate_limit:";
@@ -62,7 +66,11 @@ public class RateLimitingService {
     return userAllowed && ipAllowed;
   }
 
+  /** Counts in Redis or, while it is unavailable, in this instance's memory: limits never switch off. */
   private boolean checkRateLimit(String key, RateLimitConfig config) {
+    if (redisIsDown()) {
+      return localLimiter.isAllowed(key, config.limit(), config.window(), System.currentTimeMillis());
+    }
     try {
       String luaScript = """
                 local key = KEYS[1]
@@ -96,9 +104,14 @@ public class RateLimitingService {
 
       return result != null && result == 1;
     } catch (Exception e) {
-      log.error("Rate limiting check failed for key: {}", key, e);
-      return true; // Allow on failure
+      redisRetryAt = System.currentTimeMillis() + REDIS_RETRY.toMillis();
+      log.error("Rate limits can't reach Redis; counting in memory for {}s", REDIS_RETRY.toSeconds(), e);
+      return localLimiter.isAllowed(key, config.limit(), config.window(), System.currentTimeMillis());
     }
+  }
+
+  private boolean redisIsDown() {
+    return System.currentTimeMillis() < redisRetryAt;
   }
 
   private RateLimitConfig getRateLimitConfig(String endpoint) {
@@ -122,6 +135,7 @@ public class RateLimitingService {
     String safeIdentifier = (identifier != null && !identifier.isBlank()) ? identifier : clientIp;
     String routeScope = resolveRouteBucket(endpoint);
     long bucket = (System.currentTimeMillis() / 1000) / Math.max(1L, config.window().toSeconds());
+    if (redisIsDown()) return config.limit();
     String bucketKey = RATE_LIMIT_PREFIX + routeScope + ":" + safeIdentifier + ":" + bucket;
 
     try {
