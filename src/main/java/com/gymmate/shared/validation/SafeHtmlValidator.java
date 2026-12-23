@@ -22,6 +22,12 @@ public class SafeHtmlValidator implements ConstraintValidator<SafeHtml, String> 
     if (value == null) return true;
 
     String sanitized = sanitizationService.sanitizeHtml(value, allowBasicFormatting);
-    return sanitized.equals(value); // If equal, no dangerous content was removed
+    // Valid when the sanitizer removed nothing. It also collapses runs of whitespace and trims the
+    // ends, which isn't unsafe: compare with the same spacing, so only removed text counts.
+    return collapseWhitespace(sanitized).equals(collapseWhitespace(value));
+  }
+
+  private static String collapseWhitespace(String text) {
+    return text.replaceAll("\\s+", " ").trim();
   }
 }
