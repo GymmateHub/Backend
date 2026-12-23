@@ -5,6 +5,7 @@ import com.gymmate.scheduling.internal.domain.ClassSchedule;
 import com.gymmate.shared.constants.ClassScheduleStatus;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,6 +15,9 @@ import java.util.UUID;
 public interface ClassScheduleRepository extends DomainRepository<ClassSchedule, UUID> {
 
   List<ClassSchedule> findByGymId(UUID gymId);
+
+  /** Whichever gym they are at: check who may see them first. */
+  List<ClassSchedule> findByIds(Collection<UUID> ids);
 
   List<ClassSchedule> findByClassId(UUID classId);
 

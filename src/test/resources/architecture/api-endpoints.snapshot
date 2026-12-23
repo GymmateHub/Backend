@@ -185,6 +185,10 @@ GET /api/pos/sales/gym/{gymId}/daterange
 GET /api/pos/sales/gym/{gymId}/today
 GET /api/pos/sales/member/{memberId}
 GET /api/pos/sales/{saleId}
+GET /api/reviews/gym/{gymId}
+GET /api/reviews/gym/{gymId}/ratings
+GET /api/reviews/gym/{gymId}/staff
+GET /api/reviews/trainer/{trainerId}
 GET /api/staff
 GET /api/staff/active
 GET /api/staff/department/{department}
@@ -398,6 +402,8 @@ PUT /api/memberships/{membershipId}/use-credit
 PUT /api/newsletters/templates/{id}
 PUT /api/organisations/current
 PUT /api/organisations/current/directory-listing
+PUT /api/reviews/booking/{bookingId}
+PUT /api/reviews/{id}/visibility
 PUT /api/staff/{id}/position
 PUT /api/staff/{id}/wage
 PUT /api/subscriptions/payments/refund-requests/{requestId}/approve

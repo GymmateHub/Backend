@@ -6,6 +6,8 @@ import com.gymmate.identity.internal.application.mapper.UserResponses;
 import com.gymmate.identity.api.IdentityApi;
 import com.gymmate.identity.api.dto.AccessTokenClaims;
 import com.gymmate.identity.api.dto.MemberProfile;
+import com.gymmate.shared.multitenancy.TenantContext;
+import com.gymmate.identity.api.dto.MemberName;
 import com.gymmate.identity.api.dto.NewUserRegistration;
 import com.gymmate.identity.internal.application.dto.RegistrationResponse;
 import com.gymmate.identity.api.dto.UserResponse;
@@ -148,6 +150,12 @@ public class IdentityApiService implements IdentityApi {
     }
 
     // ---- trainers ----
+
+    @Override
+    public List<MemberName> findMemberNames(Collection<UUID> memberIds) {
+        UUID organisationId = TenantContext.getCurrentTenantId();
+        return organisationId == null || memberIds.isEmpty() ? List.of() : memberRepository.findNames(organisationId, memberIds);
+    }
 
     @Override
     public Optional<TrainerSummary> findTrainer(UUID trainerId) {

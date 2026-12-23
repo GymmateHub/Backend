@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +39,22 @@ public interface MemberJpaRepository extends JpaRepository<MemberJpaEntity, UUID
      * Find members by organisation and gym.
      */
     List<MemberJpaEntity> findByOrganisationIdAndGymId(UUID organisationId, UUID gymId);
+
+    // Native, so the gym filter doesn't drop members of the organisation's other gyms.
+    @Query(nativeQuery = true, value = """
+            SELECT m.id AS id, u.first_name AS firstName, u.last_name AS lastName
+              FROM members m JOIN users u ON u.id = m.user_id
+             WHERE m.organisation_id = :organisationId AND m.id IN (:ids)
+            """)
+    List<NameRow> findNames(@Param("organisationId") UUID organisationId, @Param("ids") Collection<UUID> ids);
+
+    interface NameRow {
+        UUID getId();
+
+        String getFirstName();
+
+        String getLastName();
+    }
 
     // ========== User lookup ==========
     Optional<MemberJpaEntity> findByUserId(UUID userId);
