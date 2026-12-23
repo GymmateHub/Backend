@@ -15,7 +15,9 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
 
     List<ClassBookingJpaEntity> findByMemberId(UUID memberId);
 
-    List<ClassBookingJpaEntity> findByClassScheduleId(UUID classScheduleId);
+    // Native, so a session's bookings show whichever gym the caller is signed in to: check the session first.
+    @Query(nativeQuery = true, value = "SELECT * FROM class_bookings WHERE class_schedule_id = :scheduleId ORDER BY booking_date, id")
+    List<ClassBookingJpaEntity> findByClassScheduleId(@Param("scheduleId") UUID classScheduleId);
 
     @Query("SELECT cb FROM ClassBooking cb WHERE cb.gymId = :gymId")
     List<ClassBookingJpaEntity> findByGymId(@Param("gymId") UUID gymId);
@@ -33,7 +35,7 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
     @Query("SELECT cb FROM ClassBooking cb JOIN ClassSchedule cs ON cb.classScheduleId = cs.id WHERE cb.memberId = :memberId AND cs.startTime >= :fromDate AND cb.status = 'CONFIRMED' ORDER BY cs.startTime")
     List<ClassBookingJpaEntity> findUpcomingByMemberId(@Param("memberId") UUID memberId, @Param("fromDate") LocalDateTime fromDate);
 
-    @Query("SELECT COUNT(cb) > 0 FROM ClassBooking cb WHERE cb.classScheduleId = :scheduleId AND cb.memberId = :memberId AND cb.status <> 'CANCELLED'")
+    @Query(nativeQuery = true, value = "SELECT COUNT(*) > 0 FROM class_bookings WHERE class_schedule_id = :scheduleId AND member_id = :memberId AND status <> 'CANCELLED'")
     boolean existsUncancelledByClassScheduleIdAndMemberId(@Param("scheduleId") UUID scheduleId, @Param("memberId") UUID memberId);
 
     // ===== Analytics Queries =====

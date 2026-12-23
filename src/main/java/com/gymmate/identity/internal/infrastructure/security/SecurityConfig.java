@@ -5,13 +5,13 @@ import com.gymmate.identity.internal.infrastructure.security.JwtAuthenticationFi
 import com.gymmate.shared.multitenancy.TenantFilter;
 import com.gymmate.shared.infrastructure.web.SecurityHeadersFilter;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -71,24 +71,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> {
                     // Deny sensitive paths
                     auth.requestMatchers("/.git/**", "/.env", "/config/**").denyAll()
-                            // Public endpoints
-                            .requestMatchers(
-                                    "/", "/error",
-                                    "/api/auth/login",
-                                    "/api/auth/register/**",
-                                    "/api/auth/invite/**",
-                                    "/api/auth/password-reset/**",
-                                    "/api/auth/refresh",
-                                    "/api/auth/email-status/**",
-                                    "/api/users/register/gym-owner",
-                                    "/api/webhooks/**",
-                                    "/actuator/health",
-                                    "/actuator/health/**",
-                                    "/actuator/info")
-                            .permitAll()
-                            // The public directory: these two reads, and nothing else under the path.
-                            .requestMatchers(HttpMethod.GET, "/api/directory/gyms", "/api/directory/gyms/{code}")
-                            .permitAll();
+                            // Public endpoints: the exact routes the web and mobile apps call before a
+                            // user is signed in, the provider webhooks (which verify their own
+                            // signatures), and the health probe. Everything else needs a token.
+                            // Keep PublicEndpoints in step: PublicSurfaceIntegrationTest fails on any
+                            // route that is public without being listed there.
+                            .requestMatchers(HttpMethod.POST, PublicEndpoints.POST).permitAll()
+                            .requestMatchers(HttpMethod.GET, PublicEndpoints.GET).permitAll()
+                            .requestMatchers("/error", "/actuator/health", "/actuator/health/**").permitAll();
                     if (exposeDocsPublicly) {
                         auth.requestMatchers("/v3/api-docs/**", "/scalar.html").permitAll();
                     } else {

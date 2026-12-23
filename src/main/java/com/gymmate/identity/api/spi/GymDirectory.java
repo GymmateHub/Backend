@@ -11,10 +11,12 @@ public interface GymDirectory {
     GymSummary getGymSummary(UUID gymId);
 
     /**
-     * The gym a user of the organisation lands in after login: the first active gym of
-     * the organisation, if any.
+     * The gym a user of the organisation lands in after login: the preferred gym
+     * when it is an active gym of the organisation, else the organisation's first active gym.
+     *
+     * @param preferredGymId may be null
      */
-    java.util.Optional<UUID> findDefaultActiveGymId(UUID organisationId);
+    java.util.Optional<UUID> findDefaultActiveGymId(UUID organisationId, UUID preferredGymId);
 
     record GymSummary(UUID id, String name, UUID organisationId) {
     }

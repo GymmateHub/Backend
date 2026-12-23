@@ -2,6 +2,7 @@ DELETE /api/challenges/{id}
 DELETE /api/challenges/{id}/join
 DELETE /api/class-categories/{id}
 DELETE /api/class-schedules/{id}
+DELETE /api/class-schedules/{id}/claim
 DELETE /api/classes/{id}
 DELETE /api/configurations/message-templates/{templateKey}/override
 DELETE /api/exercises/{exerciseId}
@@ -23,6 +24,7 @@ DELETE /api/v1/access/credentials/{id}
 DELETE /api/workouts/{workoutId}
 GET /
 GET /api/admin/organisations
+GET /api/admin/organisations/{organisationId}
 GET /api/admin/overview
 GET /api/ai/trainer/my-plan
 GET /api/ai/trainer/my-plans
@@ -52,6 +54,7 @@ GET /api/challenges/{id}/participants
 GET /api/class-categories/gym/{gymId}
 GET /api/class-categories/{id}
 GET /api/class-schedules/gym/{gymId}
+GET /api/class-schedules/mine
 GET /api/class-schedules/{id}
 GET /api/classes
 GET /api/classes/gym/{gymId}
@@ -267,6 +270,7 @@ POST /api/challenges/gym/{gymId}
 POST /api/challenges/{id}/join
 POST /api/class-categories
 POST /api/class-schedules
+POST /api/class-schedules/{id}/claim
 POST /api/classes
 POST /api/configurations/message-templates/platform/{templateKey}/reset
 POST /api/connect/onboard
@@ -345,6 +349,7 @@ POST /api/webhooks/stripe/platform
 POST /api/whitelabel/test-smtp
 POST /api/whitelabel/test-whatsapp
 POST /api/workouts
+PUT /api/admin/organisations/{organisationId}/plan
 PUT /api/bookings/{id}/cancel
 PUT /api/bookings/{id}/check-in
 PUT /api/bookings/{id}/check-out

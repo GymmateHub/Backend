@@ -10,11 +10,14 @@ import com.gymmate.identity.api.dto.NewUserRegistration;
 import com.gymmate.identity.internal.application.dto.RegistrationResponse;
 import com.gymmate.identity.api.dto.UserResponse;
 import com.gymmate.identity.api.dto.TokenPair;
+import com.gymmate.identity.api.dto.TrainerSummary;
 import com.gymmate.identity.api.dto.UserSummary;
 import com.gymmate.identity.internal.domain.Member;
 import com.gymmate.identity.internal.domain.User;
 import com.gymmate.identity.internal.application.port.MemberRepository;
+import com.gymmate.identity.internal.application.port.TrainerRepository;
 import com.gymmate.identity.internal.application.port.UserRepository;
+import com.gymmate.identity.internal.domain.Trainer;
 import com.gymmate.notification.api.EmailApi;
 import com.gymmate.shared.constants.MemberStatus;
 import com.gymmate.shared.constants.UserRole;
@@ -38,6 +41,7 @@ public class IdentityApiService implements IdentityApi {
 
     private final UserRepository userRepository;
     private final MemberRepository memberRepository;
+    private final TrainerRepository trainerRepository;
     private final MemberService memberService;
     private final JwtService jwtService;
     private final AuthenticationService authenticationService;
@@ -141,6 +145,25 @@ public class IdentityApiService implements IdentityApi {
     @Override
     public long countMembersByGymCreatedBetween(UUID gymId, LocalDateTime from, LocalDateTime to) {
         return memberRepository.countByGymIdAndCreatedAtBetween(gymId, from, to);
+    }
+
+    // ---- trainers ----
+
+    @Override
+    public Optional<TrainerSummary> findTrainer(UUID trainerId) {
+        return trainerRepository.findById(trainerId).map(this::toSummary);
+    }
+
+    @Override
+    public Optional<TrainerSummary> findTrainerByUserId(UUID userId) {
+        return trainerRepository.findByUserId(userId).map(this::toSummary);
+    }
+
+    private TrainerSummary toSummary(Trainer trainer) {
+        boolean accountActive = userRepository.findById(trainer.getUserId())
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .isPresent();
+        return new TrainerSummary(trainer.getId(), trainer.getUserId(), trainer.isActive() && accountActive);
     }
 
     // ---- self-service registration ----

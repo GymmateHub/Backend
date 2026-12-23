@@ -27,7 +27,8 @@ public interface GymClassJpaRepository extends JpaRepository<GymClassJpaEntity, 
     @Query("SELECT gc FROM GymClass gc WHERE gc.gymId = :gymId AND gc.active = true")
     List<GymClassJpaEntity> findActiveByGymId(@Param("gymId") UUID gymId);
 
-    @Query("SELECT gc FROM GymClass gc WHERE gc.gymId = :gymId")
+    // Native, so it isn't limited to the gym in the caller's token: check the gym's organisation first.
+    @Query(nativeQuery = true, value = "SELECT * FROM classes WHERE gym_id = :gymId")
     List<GymClassJpaEntity> findByGymId(@Param("gymId") UUID gymId);
 
     List<GymClassJpaEntity> findByCategoryId(UUID categoryId);

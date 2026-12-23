@@ -94,7 +94,8 @@ public class ClassBookingService {
   }
 
   public List<ClassBooking> getBookingsBySchedule(UUID scheduleId) {
-    return bookingRepository.findByClassScheduleId(scheduleId);
+    // Another organisation's session counts as having none.
+    return scheduleRepository.existsById(scheduleId) ? bookingRepository.findByClassScheduleId(scheduleId) : List.of();
   }
 
   /**

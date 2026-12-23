@@ -131,7 +131,7 @@ class MemberJoinCodeIntegrationTest extends PostgresIntegrationTest {
                 SELECT m.gym_id FROM members m JOIN users u ON u.id = m.user_id WHERE u.email = ?
                 """, UUID.class, email);
         assertThat(memberGym).isEqualTo(mainGymId);
-        assertThat(gymDirectory.findDefaultActiveGymId(orgId)).contains(mainGymId);
+        assertThat(gymDirectory.findDefaultActiveGymId(orgId, null)).contains(mainGymId);
     }
 
     @Test

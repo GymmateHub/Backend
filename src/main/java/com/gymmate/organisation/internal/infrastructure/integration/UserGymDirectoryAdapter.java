@@ -28,8 +28,12 @@ public class UserGymDirectoryAdapter implements GymDirectory {
     }
 
     @Override
-    public java.util.Optional<UUID> findDefaultActiveGymId(UUID organisationId) {
-        return gymRepository.findByOrganisationIdAndStatus(organisationId, com.gymmate.shared.constants.GymStatus.ACTIVE)
-                .stream().findFirst().map(Gym::getId);
+    public java.util.Optional<UUID> findDefaultActiveGymId(UUID organisationId, UUID preferredGymId) {
+        java.util.List<UUID> active = gymRepository
+                .findByOrganisationIdAndStatus(organisationId, com.gymmate.shared.constants.GymStatus.ACTIVE)
+                .stream().map(Gym::getId).toList();
+        return preferredGymId != null && active.contains(preferredGymId)
+                ? java.util.Optional.of(preferredGymId)
+                : active.stream().findFirst();
     }
 }

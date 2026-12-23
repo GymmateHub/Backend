@@ -7,7 +7,9 @@ import com.gymmate.scheduling.internal.application.ClassScheduleService;
 import com.gymmate.scheduling.internal.domain.ClassSchedule;
 import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
+import com.gymmate.shared.security.CurrentUser;
 import com.gymmate.shared.security.Permission;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -59,17 +63,43 @@ public class ClassScheduleController {
     return ResponseEntity.ok(ApiResponse.success(res));
   }
 
+  @GetMapping("/mine")
+
+  @PreAuthorize("hasAuthority('classes:teach')")
+  @Operation(summary = "List the sessions I teach", description = "At any gym of the organisation, oldest first. "
+      + "from defaults to a week ago, so a late check-in still finds its session")
+  public ResponseEntity<ApiResponse<List<ScheduleResponse>>> listMine(@RequestParam(required = false) LocalDate from) {
+    LocalDateTime since = (from != null ? from : LocalDate.now().minusWeeks(1)).atStartOfDay();
+    List<ScheduleResponse> res = scheduleService.listTaughtBy(CurrentUser.requireUserId(), since).stream()
+        .map(mapper::toResponse).toList();
+    return ResponseEntity.ok(ApiResponse.success(res));
+  }
+
+  @PostMapping("/{id}/claim")
+
+  @PreAuthorize("hasAuthority('classes:teach')")
+  @Operation(summary = "Take a session nobody teaches yet", description = "The first trainer to ask gets it. "
+      + "Refused when it clashes with another of theirs or has started")
+  public ResponseEntity<ApiResponse<ScheduleResponse>> claim(@PathVariable UUID id) {
+    scheduleService.claim(id, CurrentUser.requireUserId());
+    return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(scheduleService.getSchedule(id)), "The class is yours"));
+  }
+
+  @DeleteMapping("/{id}/claim")
+
+  @PreAuthorize("hasAuthority('classes:teach')")
+  @Operation(summary = "Hand back a session I teach", description = "Until 24 hours before it starts")
+  public ResponseEntity<ApiResponse<ScheduleResponse>> handBack(@PathVariable UUID id) {
+    scheduleService.handBack(id, CurrentUser.requireUserId());
+    return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(scheduleService.getSchedule(id)), "Class handed back"));
+  }
+
   @PutMapping("/{id}")
 
   @PreAuthorize("hasAuthority('classes:manage')")
   public ResponseEntity<ApiResponse<ScheduleResponse>> update(@PathVariable UUID id, @Valid @RequestBody CreateScheduleRequest req) {
-    ClassSchedule s = scheduleService.getSchedule(id);
-    s.setStartTime(req.startTime());
-    s.setEndTime(req.endTime());
-    s.setCapacityOverride(req.capacityOverride());
-    s.setPriceOverride(req.priceOverride());
-    s.setTrainerId(req.trainerId());
-    s.setAreaId(req.areaId());
+    ClassSchedule s = mapper.toEntity(req);
+    s.setId(id);
     ClassSchedule updated = scheduleService.updateSchedule(s);
     return ResponseEntity.ok(ApiResponse.success(mapper.toResponse(updated), "Schedule updated"));
   }
@@ -84,12 +114,13 @@ public class ClassScheduleController {
 
   /**
    * Members read schedules too (classes:view), so the instructor and admin notes go only to staff:
-   * every staff role has bookings:manage, and members don't.
+   * every staff role has bookings:manage or classes:teach, and members don't.
    */
   private ScheduleResponse responseFor(Authentication caller, ClassSchedule schedule) {
     ScheduleResponse response = mapper.toResponse(schedule);
     boolean staff = caller != null && caller.getAuthorities().stream()
-        .anyMatch(a -> Permission.BOOKINGS_MANAGE.authority().equals(a.getAuthority()));
+        .anyMatch(a -> Permission.BOOKINGS_MANAGE.authority().equals(a.getAuthority())
+            || Permission.CLASSES_TEACH.authority().equals(a.getAuthority()));
     return staff ? response : response.withoutStaffNotes();
   }
 }

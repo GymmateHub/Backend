@@ -7,6 +7,7 @@ import com.gymmate.identity.api.dto.MemberProfile;
 import com.gymmate.identity.api.dto.NewUserRegistration;
 import com.gymmate.identity.api.dto.UserResponse;
 import com.gymmate.identity.api.dto.TokenPair;
+import com.gymmate.identity.api.dto.TrainerSummary;
 import com.gymmate.identity.api.dto.UserSummary;
 import com.gymmate.shared.constants.MemberStatus;
 import com.gymmate.shared.constants.UserRole;
@@ -63,6 +64,14 @@ public interface IdentityApi {
     long countMembersByGym(UUID gymId);
 
     long countMembersByGymCreatedBetween(UUID gymId, LocalDateTime from, LocalDateTime to);
+
+    // ---- trainers ----
+
+    /** Empty when there is no such trainer in the caller's organisation. */
+    Optional<TrainerSummary> findTrainer(UUID trainerId);
+
+    /** Empty when the user has no trainer profile. */
+    Optional<TrainerSummary> findTrainerByUserId(UUID userId);
 
     // ---- self-service registration (onboarding) ----
 
