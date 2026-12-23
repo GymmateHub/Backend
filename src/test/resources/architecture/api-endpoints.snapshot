@@ -353,6 +353,7 @@ PUT /api/gym/refund-requests/{requestId}/reject
 PUT /api/gyms/{id}
 PUT /api/gyms/{id}/address
 PUT /api/gyms/{id}/business-settings
+PUT /api/gyms/{id}/facilities
 PUT /api/gyms/{id}/gallery
 PUT /api/gyms/{id}/subscription
 PUT /api/inventory/equipment/{id}

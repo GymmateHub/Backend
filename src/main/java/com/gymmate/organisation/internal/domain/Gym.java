@@ -67,6 +67,10 @@ public class Gym extends TenantEntity {
   @Builder.Default
   private String[] galleryUrls = new String[0];
 
+  /** Facility keys in catalog order; never null. See {@link GymFacility}. */
+  @Builder.Default
+  private String[] facilities = new String[0];
+
   // Business settings
   @Builder.Default
   private String timezone = "UTC";
@@ -139,6 +143,7 @@ public class Gym extends TenantEntity {
     this.stripeDetailsSubmitted = false;
     this.featuresEnabled = "[]";
     this.galleryUrls = new String[0];
+    this.facilities = new String[0];
     this.onboardingCompleted = false;
   }
 
@@ -197,6 +202,19 @@ public class Gym extends TenantEntity {
   /** The gallery image URLs in display order; empty when there are none. */
   public List<String> galleryUrlList() {
     return galleryUrls == null ? List.of() : Arrays.stream(galleryUrls).filter(Objects::nonNull).toList();
+  }
+
+  /**
+   * Replaces the facilities with {@code keys} (an empty list clears them), after
+   * {@link GymFacility#normalise} has checked them and put them in catalog order.
+   */
+  public void replaceFacilities(List<String> keys) {
+    this.facilities = GymFacility.normalise(keys).toArray(String[]::new);
+  }
+
+  /** The facility keys in catalog order; empty when there are none. */
+  public List<String> facilityList() {
+    return facilities == null ? List.of() : Arrays.stream(facilities).filter(Objects::nonNull).toList();
   }
 
   public void activate() {
