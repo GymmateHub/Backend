@@ -66,6 +66,13 @@ public class BookingAccess {
                 .orElse(true);
     }
 
+    /** The caller's own member profile; empty for staff, who have no {@code self:service}. */
+    public Optional<UUID> callerMemberId() {
+        return caller()
+                .filter(user -> has(user, Permission.SELF_SERVICE))
+                .map(user -> ownMemberId(user.getUserId()));
+    }
+
     private UUID ownMemberId(UUID userId) {
         try {
             return identityApi.getMemberByUserId(userId).id();
