@@ -47,7 +47,7 @@ public class TenantFilter extends OncePerRequestFilter {
             "/api/gyms/register",
             "/api/gyms/my-gyms",
             "/api/gyms/active",
-            "/api/gyms/city",
+            "/api/directory/gyms",
             "/api/organisations/current",
             "/v3/api-docs",
             "/scalar.html",

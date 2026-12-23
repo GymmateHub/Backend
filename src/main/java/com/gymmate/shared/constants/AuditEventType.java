@@ -20,6 +20,8 @@ public enum AuditEventType {
   EMAIL_UNBLOCKED,
   /** A platform admin changed an organisation's plan. */
   PLAN_CHANGED,
+  /** An owner put their gyms in the public directory, or took them out. */
+  DIRECTORY_LISTING_CHANGED,
   /** A SUPER_ADMIN acted inside an organisation (X-Organisation-Id). */
   SUPER_ADMIN_ORG_OVERRIDE
 }

@@ -2,9 +2,11 @@ package com.gymmate.membership.internal.application;
 
 import com.gymmate.membership.api.MembershipApi;
 import com.gymmate.membership.api.dto.ActiveMembership;
+import com.gymmate.membership.api.dto.PlanInfo;
 import com.gymmate.membership.api.dto.PlanMemberCount;
 import com.gymmate.membership.internal.application.port.MemberInvoiceRepository;
 import com.gymmate.membership.internal.application.port.MemberMembershipRepository;
+import com.gymmate.membership.internal.application.port.MembershipPlanRepository;
 import com.gymmate.membership.internal.domain.MemberMembership;
 import com.gymmate.membership.internal.domain.MembershipStatus;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +28,17 @@ public class MembershipApiService implements MembershipApi {
 
     private final MemberMembershipRepository memberships;
     private final MemberInvoiceRepository invoices;
+    private final MembershipPlanRepository plans;
+
+    @Override
+    public List<PlanInfo> listActivePlans(UUID gymId) {
+        return plans.findActiveByGymId(gymId).stream()
+                .map(p -> new PlanInfo(p.getName(), p.getDescription(), p.getPrice(), p.getBillingCycle(),
+                        p.getDurationMonths(), p.getClassCredits(), p.getGuestPasses(), p.getTrainerSessions(),
+                        p.getAmenities(), p.isOffPeakOnly(), p.isFeatured()))
+                .sorted(Comparator.comparing(PlanInfo::price, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
 
     @Override
     public Optional<ActiveMembership> findActiveMembership(UUID memberId) {

@@ -1,5 +1,6 @@
 package com.gymmate.organisation.api;
 
+import com.gymmate.organisation.api.dto.DirectoryEntry;
 import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.dto.InitialGymCommand;
 import com.gymmate.organisation.api.dto.OrganisationBillingInfo;
@@ -56,6 +57,11 @@ public interface OrganisationApi {
      * @throws com.gymmate.shared.exception.ResourceNotFoundException when the organisation doesn't exist
      */
     void applyPlan(UUID organisationId, OrganisationPlan plan);
+
+    // ---- public directory ----
+
+    /** Active organisations listed in the public directory that have at least one active gym. */
+    List<DirectoryEntry> listDirectory();
 
     // ---- provisioning (onboarding) ----
 

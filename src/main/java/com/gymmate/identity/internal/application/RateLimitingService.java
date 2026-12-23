@@ -25,6 +25,8 @@ public class RateLimitingService {
   private static final String RATE_LIMIT_PREFIX = "rate_limit:";
   private static final String IP_RATE_LIMIT_PREFIX = "ip_rate_limit:";
 
+  private static final String DIRECTORY_PAGES = "/api/directory/gyms/";
+
   // Rate limit configurations (aligned with actual controller routes)
   private static final Map<String, RateLimitConfig> RATE_LIMITS = Map.ofEntries(
     Map.entry("/api/auth/login", new RateLimitConfig(20, Duration.ofMinutes(15))),
@@ -33,6 +35,9 @@ public class RateLimitingService {
     // Join code lookups (the code is a query parameter so every code shares this bucket):
     // a few tries per member, with room for a class of new members on the gym's Wi-Fi.
     Map.entry("/api/auth/register/join-code", new RateLimitConfig(30, Duration.ofMinutes(15))),
+    // The public directory. Every gym's page shares one bucket, so reading them all is slow.
+    Map.entry("/api/directory/gyms", new RateLimitConfig(60, Duration.ofMinutes(5))),
+    Map.entry(DIRECTORY_PAGES, new RateLimitConfig(120, Duration.ofMinutes(5))),
     Map.entry("/api/users/register/gym-owner", new RateLimitConfig(10, Duration.ofMinutes(60))),
     Map.entry("/api/auth/password-reset/request", new RateLimitConfig(10, Duration.ofMinutes(60))),
     Map.entry("/api/auth/password-reset/confirm", new RateLimitConfig(15, Duration.ofMinutes(15))),
@@ -115,15 +120,7 @@ public class RateLimitingService {
   }
 
   private RateLimitConfig getRateLimitConfig(String endpoint) {
-    // Check for exact match first
-    RateLimitConfig config = RATE_LIMITS.get(endpoint);
-    if (config != null) return config;
-
-    // Check for pattern matches
-    if (endpoint.contains("/upload")) return RATE_LIMITS.get("upload");
-
-    // Return default
-    return RATE_LIMITS.get("default");
+    return RATE_LIMITS.get(resolveRouteBucket(endpoint));
   }
 
   public int getLimitForEndpoint(String endpoint) {
@@ -151,6 +148,9 @@ public class RateLimitingService {
   private String resolveRouteBucket(String endpoint) {
     if (RATE_LIMITS.containsKey(endpoint)) {
       return endpoint;
+    }
+    if (endpoint.startsWith(DIRECTORY_PAGES)) {
+      return DIRECTORY_PAGES;
     }
     if (endpoint.contains("/upload")) {
       return "upload";

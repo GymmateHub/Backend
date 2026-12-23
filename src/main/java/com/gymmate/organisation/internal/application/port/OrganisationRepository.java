@@ -24,6 +24,9 @@ public interface OrganisationRepository extends DomainRepository<Organisation, U
 
     List<Organisation> findAllActive();
 
+    /** Active organisations whose owner listed them in the public directory. */
+    List<Organisation> findDirectoryListed();
+
     List<Organisation> findBySubscriptionStatus(String status);
 
     List<Organisation> findTrialsEndingBefore(LocalDateTime date);

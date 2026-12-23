@@ -67,7 +67,7 @@ class AnalyticsServiceTest {
                 // membership facade over the mocked repositories (stubs below stay effective)
                 analyticsService = new AnalyticsService(
                                 identityApi,
-                                new MembershipApiService(membershipRepository, memberInvoiceRepository),
+                                new MembershipApiService(membershipRepository, memberInvoiceRepository, org.mockito.Mockito.mock(com.gymmate.membership.internal.application.port.MembershipPlanRepository.class)),
                                 classesFacade,
                                 inventoryFacade,
                                 posFacade);

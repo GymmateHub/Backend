@@ -1,5 +1,12 @@
 package com.gymmate.organisation.internal.infrastructure.web;
 
+import java.util.Map;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.HttpHeaders;
+import jakarta.servlet.http.HttpServletRequest;
+import com.gymmate.shared.security.audit.SecurityAuditService;
+import com.gymmate.shared.constants.AuditEventType;
+import com.gymmate.organisation.internal.application.dto.DirectoryListingRequest;
 import com.gymmate.organisation.internal.application.dto.CreateGymRequest;
 import com.gymmate.organisation.internal.application.dto.CreateHubRequest;
 import com.gymmate.organisation.internal.application.dto.OrganisationResponse;
@@ -49,6 +56,7 @@ public class OrganisationController {
     private final OrganisationLimitService limitService;
     private final GymService gymService;
     private final IdentityApi identityApi;
+    private final SecurityAuditService auditService;
 
     /**
      * Create a new organisation (Hub) for the authenticated owner.
@@ -121,6 +129,31 @@ public class OrganisationController {
 
         OrganisationResponse response = OrganisationResponse.fromEntity(organisation);
         return ResponseEntity.ok(ApiResponse.success(response, "Organisation updated successfully"));
+    }
+
+    /**
+     * List the organisation's gyms in the member app's public directory, or take them out.
+     */
+    @PutMapping("/current/directory-listing")
+    @PreAuthorize("hasAuthority('org:billing')")
+    @Operation(summary = "List in the public directory",
+            description = "Owners only. While listed, anyone can read GET /api/directory/gyms/{code} without an "
+                    + "account: the organisation's active gyms, brand, support contacts, classes, plan prices and "
+                    + "trainers' names, photos and bios. Off by default.")
+    public ResponseEntity<ApiResponse<OrganisationResponse>> updateDirectoryListing(
+            @Valid @RequestBody DirectoryListingRequest request,
+            @AuthenticationPrincipal TenantAwareUserDetails caller,
+            HttpServletRequest http) {
+
+        UUID organisationId = requireOrganisationId();
+        Organisation organisation = organisationService.setDirectoryListed(organisationId, request.listed());
+        auditService.logSecurityEvent(AuditEventType.DIRECTORY_LISTING_CHANGED, caller.getUserId(), caller.getEmail(),
+                http.getRemoteAddr(), http.getHeader(HttpHeaders.USER_AGENT),
+                (request.listed() ? "Listed organisation " : "Unlisted organisation ") + organisationId
+                        + (request.listed() ? " in" : " from") + " the public directory",
+                Map.of("organisationId", organisationId.toString(), "listed", request.listed()));
+        return ResponseEntity.ok(ApiResponse.success(OrganisationResponse.fromEntity(organisation),
+                request.listed() ? "Your gyms are in the directory" : "Your gyms are no longer in the directory"));
     }
 
     /**

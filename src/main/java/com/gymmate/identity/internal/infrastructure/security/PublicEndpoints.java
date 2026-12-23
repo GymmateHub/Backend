@@ -36,7 +36,8 @@ public final class PublicEndpoints {
             "/api/auth/invite/validate",
             // one-click unsubscribe link in emails
             "/api/webhooks/ses/unsubscribe",
-            // public gym directory (see PublicGymResponse for what it exposes)
-            "/api/gyms/city/*",
+            // public directory of the gyms that chose to be listed, and one gym's page
+            "/api/directory/gyms",
+            "/api/directory/gyms/*",
     };
 }

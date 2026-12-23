@@ -66,6 +66,8 @@ GET /api/configurations/message-templates/{templateKey}
 GET /api/connect/can-accept-payments
 GET /api/connect/dashboard
 GET /api/connect/status
+GET /api/directory/gyms
+GET /api/directory/gyms/{code}
 GET /api/exercises
 GET /api/exercises/by-category/{categoryId}
 GET /api/exercises/by-difficulty
@@ -94,7 +96,6 @@ GET /api/gym/refund-requests/{requestId}/audit
 GET /api/gyms
 GET /api/gyms/active
 GET /api/gyms/analytics
-GET /api/gyms/city/{city}
 GET /api/gyms/my-gyms
 GET /api/gyms/{gymId}/analytics
 GET /api/gyms/{gymId}/invites
@@ -395,6 +396,7 @@ PUT /api/memberships/{membershipId}/unfreeze
 PUT /api/memberships/{membershipId}/use-credit
 PUT /api/newsletters/templates/{id}
 PUT /api/organisations/current
+PUT /api/organisations/current/directory-listing
 PUT /api/staff/{id}/position
 PUT /api/staff/{id}/wage
 PUT /api/subscriptions/payments/refund-requests/{requestId}/approve

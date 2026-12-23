@@ -5,6 +5,7 @@ import com.gymmate.organisation.internal.application.port.GymRepository;
 import com.gymmate.organisation.internal.domain.Gym;
 import com.gymmate.shared.constants.GymStatus;
 import org.springframework.stereotype.Component;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,8 +53,9 @@ public class GymRepositoryAdapter extends JpaDomainRepositoryAdapter<Gym, UUID, 
     }
 
     @Override
-    public List<Gym> findByAddressCity(String city) {
-        return this.<List<Gym>>fromJpa(jpaRepository.findByCity(city));
+    public List<Gym> findActiveByOrganisationIds(Collection<UUID> organisationIds) {
+        return this.<List<Gym>>fromJpa(jpaRepository.findByOrganisationIdInAndStatusOrderByCreatedAtAscIdAsc(
+                organisationIds, GymStatus.ACTIVE));
     }
 
     @Override
@@ -71,8 +73,4 @@ public class GymRepositoryAdapter extends JpaDomainRepositoryAdapter<Gym, UUID, 
         return jpaRepository.existsBySlug(slug);
     }
 
-    @Override
-    public List<Gym> findByCity(String city) {
-        return this.<List<Gym>>fromJpa(jpaRepository.findByCity(city));
-    }
 }
