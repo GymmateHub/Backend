@@ -43,7 +43,7 @@ public interface ClassScheduleJpaRepository extends JpaRepository<ClassScheduleJ
     /**
      * Atomically claims one seat: increments bookedCount only if it is still below the
      * given (already-resolved) effective capacity. Returns the number of rows updated —
-     * 0 means the seat was not available (caller should waitlist instead of confirming).
+     * 0 means the seat was not available (the session is full).
      * The DB trigger (V13 migration) is the backstop if this invariant is ever bypassed.
      */
     @Modifying
@@ -51,7 +51,7 @@ public interface ClassScheduleJpaRepository extends JpaRepository<ClassScheduleJ
     int incrementBookedCountIfCapacityAvailable(@Param("id") UUID id, @Param("capacity") int capacity);
 
     /**
-     * Releases one seat (cancellation / waitlist removal), floored at zero.
+     * Releases one seat (cancellation), floored at zero.
      */
     @Modifying
     @Query("UPDATE ClassSchedule cs SET cs.bookedCount = CASE WHEN cs.bookedCount > 0 THEN cs.bookedCount - 1 ELSE 0 END WHERE cs.id = :id")

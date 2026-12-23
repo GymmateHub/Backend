@@ -10,13 +10,16 @@ import com.gymmate.membership.internal.domain.MemberMembership;
 import com.gymmate.membership.internal.application.port.MemberMembershipRepository;
 import com.gymmate.membership.internal.application.port.MemberInvoiceRepository;
 import com.gymmate.membership.internal.application.MembershipApiService;
+import com.gymmate.organisation.api.OrganisationApi;
+import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.shared.constants.BookingStatus;
 import com.gymmate.shared.exception.DomainException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,7 +33,7 @@ class ClassBookingServiceTest {
   private ClassScheduleRepository scheduleRepository;
   private GymClassRepository classRepository;
   private MemberMembershipRepository membershipRepository;
-  private ApplicationEventPublisher eventPublisher;
+  private OrganisationApi organisationApi;
   private ClassBookingService bookingService;
 
   @BeforeEach
@@ -39,9 +42,9 @@ class ClassBookingServiceTest {
     scheduleRepository = mock(ClassScheduleRepository.class);
     classRepository = mock(GymClassRepository.class);
     membershipRepository = mock(MemberMembershipRepository.class);
-    eventPublisher = mock(ApplicationEventPublisher.class);
+    organisationApi = mock(OrganisationApi.class);
     bookingService = new ClassBookingService(bookingRepository, scheduleRepository, classRepository,
-        new MembershipApiService(membershipRepository, mock(MemberInvoiceRepository.class)), eventPublisher);
+        new MembershipApiService(membershipRepository, mock(MemberInvoiceRepository.class)), organisationApi);
   }
 
   @Test
@@ -77,13 +80,13 @@ class ClassBookingServiceTest {
   }
 
   @Test
-  void createBooking_waitlistWhenFull() {
+  void createBooking_refusedWhenFull() {
     UUID gymId = UUID.randomUUID();
     UUID memberId = UUID.randomUUID();
     UUID scheduleId = UUID.randomUUID();
     UUID classId = UUID.randomUUID();
 
-    ClassSchedule schedule = ClassSchedule.builder().classId(classId).build();
+    ClassSchedule schedule = ClassSchedule.builder().classId(classId).startTime(LocalDateTime.now().plusDays(2)).build();
     schedule.setId(scheduleId);
     schedule.setOrganisationId(gymId);
     when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(schedule));
@@ -95,82 +98,75 @@ class ClassBookingServiceTest {
     // Schedule is already at capacity: the conditional update finds no row to update.
     when(scheduleRepository.incrementBookedCountIfCapacityAvailable(scheduleId, 1)).thenReturn(0);
 
-    when(bookingRepository.save(any(ClassBooking.class))).thenAnswer(inv -> inv.getArgument(0));
+    DomainException refused = assertThrows(DomainException.class,
+        () -> bookingService.createBooking(gymId, memberId, scheduleId, null));
 
-    ClassBooking booking = bookingService.createBooking(gymId, memberId, scheduleId, null);
-
-    assertEquals(BookingStatus.WAITLISTED, booking.getStatus());
-    verify(bookingRepository).save(any(ClassBooking.class));
+    assertEquals("CLASS_FULL", refused.getErrorCode());
+    verify(bookingRepository, never()).save(any(ClassBooking.class));
   }
 
   @Test
-  void cancelBooking_promotesWaitlist() {
+  void cancelBooking_freesTheSeat() {
     UUID bookingId = UUID.randomUUID();
     UUID scheduleId = UUID.randomUUID();
-    UUID waitlistBookingId = UUID.randomUUID();
-    UUID classId = UUID.randomUUID();
-
     ClassBooking booking = ClassBooking.builder().classScheduleId(scheduleId).status(BookingStatus.CONFIRMED).build();
     booking.setId(bookingId);
-    ClassBooking waitlisted = ClassBooking.builder().classScheduleId(scheduleId).memberId(UUID.randomUUID()).status(BookingStatus.WAITLISTED).build();
-    waitlisted.setId(waitlistBookingId);
-
-    ClassSchedule schedule = ClassSchedule.builder().classId(classId).build();
-    schedule.setId(scheduleId);
-    GymClass gymClass = GymClass.builder().capacity(1).build();
-    gymClass.setId(classId);
-
     when(bookingRepository.findById(bookingId)).thenReturn(Optional.of(booking));
-    when(bookingRepository.findWaitlistByScheduleId(scheduleId)).thenReturn(List.of(waitlisted));
-    when(bookingRepository.save(any(ClassBooking.class))).thenAnswer(inv -> inv.getArgument(0));
-    when(scheduleRepository.decrementBookedCount(scheduleId)).thenReturn(1);
-    when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(schedule));
-    when(classRepository.findById(classId)).thenReturn(Optional.of(gymClass));
-    // The seat freed by the cancellation is available again for the promoted booking.
-    when(scheduleRepository.incrementBookedCountIfCapacityAvailable(scheduleId, 1)).thenReturn(1);
 
     ClassBooking cancelled = bookingService.cancelBooking(bookingId, "reason");
 
     assertEquals(BookingStatus.CANCELLED, cancelled.getStatus());
-    verify(bookingRepository, times(3)).save(any(ClassBooking.class)); // cancelled + promoted
+    verify(bookingRepository).save(booking);
     verify(scheduleRepository).decrementBookedCount(scheduleId);
-    verify(scheduleRepository).incrementBookedCountIfCapacityAvailable(scheduleId, 1);
   }
 
   @Test
-  void cancelBooking_waitlistStaysWaitlistedWhenSeatReclaimedElsewhere() {
-    UUID bookingId = UUID.randomUUID();
-    UUID scheduleId = UUID.randomUUID();
-    UUID waitlistBookingId = UUID.randomUUID();
-    UUID classId = UUID.randomUUID();
+  void createBooking_closesWhenTheSessionStarts_inTheGymsOwnTime() {
+    UUID gymId = UUID.randomUUID();
+    ZoneId lagos = ZoneId.of("Africa/Lagos");
+    gymIn(gymId, "Africa/Lagos");
 
-    ClassBooking booking = ClassBooking.builder().classScheduleId(scheduleId).status(BookingStatus.CONFIRMED).build();
-    booking.setId(bookingId);
-    ClassBooking waitlisted = ClassBooking.builder().classScheduleId(scheduleId).memberId(UUID.randomUUID()).status(BookingStatus.WAITLISTED).build();
-    waitlisted.setId(waitlistBookingId);
+    UUID started = session(LocalDateTime.now(lagos).minusMinutes(5));
+    assertEquals("SCHEDULE_STARTED", refusal(gymId, started));
 
-    ClassSchedule schedule = ClassSchedule.builder().classId(classId).build();
-    schedule.setId(scheduleId);
-    GymClass gymClass = GymClass.builder().capacity(1).build();
-    gymClass.setId(classId);
+    UUID coming = session(LocalDateTime.now(lagos).plusMinutes(5));
+    assertEquals(BookingStatus.CONFIRMED,
+        bookingService.createBooking(gymId, UUID.randomUUID(), coming, null).getStatus());
+  }
 
-    when(bookingRepository.findById(bookingId)).thenReturn(Optional.of(booking));
-    when(bookingRepository.findWaitlistByScheduleId(scheduleId)).thenReturn(List.of(waitlisted));
+  @Test
+  void createBooking_withoutAKnownTimeZone_neverClosesEarly() {
+    // 14:00 in New York is 19:00 UTC: a class there at 18:00 is still to come.
+    LocalDateTime laterTodayInNewYork = LocalDateTime.now(ZoneId.of("America/New_York")).plusMinutes(30);
+    for (String zone : new String[] {"UTC", null, "", "Not/AZone"}) {
+      UUID gymId = UUID.randomUUID();
+      gymIn(gymId, zone);
+      assertEquals(BookingStatus.CONFIRMED, bookingService
+          .createBooking(gymId, UUID.randomUUID(), session(laterTodayInNewYork), null).getStatus());
+      assertEquals("SCHEDULE_STARTED", refusal(gymId, session(LocalDateTime.now(ZoneOffset.UTC).minusDays(1))));
+    }
+  }
+
+  private void gymIn(UUID gymId, String zone) {
+    when(organisationApi.findGym(gymId)).thenReturn(Optional.of(new GymSummary(gymId, null, "Gym", null, null, null,
+        zone, null, null, true, null, null, null, null, null)));
+  }
+
+  /** A session of an class with free seats. */
+  private UUID session(LocalDateTime start) {
+    UUID id = UUID.randomUUID();
+    ClassSchedule schedule = ClassSchedule.builder().classId(UUID.randomUUID()).capacityOverride(5)
+        .startTime(start).endTime(start.plusHours(1)).build();
+    schedule.setId(id);
+    when(scheduleRepository.findById(id)).thenReturn(Optional.of(schedule));
+    when(scheduleRepository.incrementBookedCountIfCapacityAvailable(id, 5)).thenReturn(1);
     when(bookingRepository.save(any(ClassBooking.class))).thenAnswer(inv -> inv.getArgument(0));
-    when(scheduleRepository.decrementBookedCount(scheduleId)).thenReturn(1);
-    when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(schedule));
-    when(classRepository.findById(classId)).thenReturn(Optional.of(gymClass));
-    // A concurrent createBooking claimed the freed seat first.
-    when(scheduleRepository.incrementBookedCountIfCapacityAvailable(scheduleId, 1)).thenReturn(0);
+    return id;
+  }
 
-    ClassBooking cancelled = bookingService.cancelBooking(bookingId, "reason");
-
-    assertEquals(BookingStatus.CANCELLED, cancelled.getStatus());
-    // cancelled booking + renumberWaitlist re-saving the still-waitlisted entry (at
-    // position 1) — it is never promoted/saved as CONFIRMED since the seat wasn't
-    // actually available.
-    verify(bookingRepository, times(2)).save(any(ClassBooking.class));
-    assertEquals(BookingStatus.WAITLISTED, waitlisted.getStatus());
+  private String refusal(UUID gymId, UUID scheduleId) {
+    return assertThrows(DomainException.class,
+        () -> bookingService.createBooking(gymId, UUID.randomUUID(), scheduleId, null)).getErrorCode();
   }
 
   @Test

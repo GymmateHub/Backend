@@ -1,5 +1,5 @@
 /**
- * Class scheduling and bookings: class types, schedules, capacity/waitlist
+ * Class scheduling and bookings: class types, schedules, capacity
  * management, check-in/check-out.
  */
 @org.springframework.modulith.ApplicationModule(

@@ -14,7 +14,7 @@ public record ScheduleResponse(
     LocalDateTime startTime,
     LocalDateTime endTime,
     Integer capacityOverride,
-    // Confirmed bookings; the waitlist isn't counted.
+    // Confirmed bookings.
     Integer bookedCount,
     BigDecimal priceOverride,
     String status,

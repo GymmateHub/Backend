@@ -8,6 +8,7 @@ import lombok.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 
@@ -121,7 +122,8 @@ public class User extends TenantEntity {
     if (credentialsChangedAt == null || issuedAt == null) {
       return false;
     }
-    return issuedAt.toInstant().isBefore(credentialsChangedAt);
+    // Tokens carry whole seconds: without this, signing in during the second of the change is refused.
+    return issuedAt.toInstant().isBefore(credentialsChangedAt.truncatedTo(ChronoUnit.SECONDS));
   }
 
   public void updateLastLogin() {

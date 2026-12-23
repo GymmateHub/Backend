@@ -88,7 +88,6 @@ public final class DefaultMessageTemplates {
     public static final String NOTIFICATION_CHARGE_REFUNDED = "CHARGE_REFUNDED";
     public static final String NOTIFICATION_MEMBERSHIP_EXPIRED = "MEMBERSHIP_EXPIRED";
     public static final String NOTIFICATION_SUBSCRIPTION_PAUSED = "SUBSCRIPTION_PAUSED";
-    public static final String NOTIFICATION_WAITLIST_PROMOTED = "WAITLIST_PROMOTED";
 
     private static final Pattern PLACEHOLDER_PATTERN =
             Pattern.compile("\\{\\{\\s*([a-zA-Z0-9_.-]+)\\s*\\}\\}|\\$\\{\\s*([a-zA-Z0-9_.-]+)\\s*\\}");

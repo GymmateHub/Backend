@@ -60,8 +60,4 @@ public class ClassBookingJpaEntity extends GymScopedJpaEntity {
     // Notes
     @Column(name = "member_notes", columnDefinition = "TEXT")
     private String memberNotes;
-
-    // Waitlist tracking
-    @Column(name = "waitlist_position")
-    private Integer waitlistPosition;
 }

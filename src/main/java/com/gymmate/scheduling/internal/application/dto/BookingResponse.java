@@ -12,7 +12,8 @@ public record BookingResponse(
   String status,
   Integer creditsUsed,
   String memberNotes,
-  Integer waitlistPosition
+  LocalDateTime checkedInAt,
+  LocalDateTime checkedOutAt
 ) {
   public static BookingResponse from(ClassBooking b) {
     return new BookingResponse(
@@ -23,7 +24,8 @@ public record BookingResponse(
       b.getStatus().name(),
       b.getCreditsUsed(),
       b.getMemberNotes(),
-      b.getWaitlistPosition()
+      b.getCheckedInAt(),
+      b.getCheckedOutAt()
     );
   }
 }

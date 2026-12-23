@@ -31,11 +31,6 @@ public class ClassBookingRepositoryAdapter extends JpaDomainRepositoryAdapter<Cl
     }
 
     @Override
-    public List<ClassBooking> findWaitlistByScheduleId(UUID scheduleId) {
-        return this.<List<ClassBooking>>fromJpa(jpaRepository.findWaitlistByScheduleId(scheduleId));
-    }
-
-    @Override
     public long countConfirmedByScheduleId(UUID scheduleId) {
         return jpaRepository.countConfirmedByScheduleId(scheduleId);
     }

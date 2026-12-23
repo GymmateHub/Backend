@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -143,18 +144,56 @@ class MemberClassBookingIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void rebookingAFullClass_joinsTheWaitlist() throws Exception {
+    void aFullClassRefusesBookings_untilSomeoneCancels() throws Exception {
         User other = seedUser();
         UUID otherMemberId = seedMember(other);
         String first = bookingId(book(user, memberId));
-        book(other, otherMemberId).andExpect(jsonPath("$.data.status").value("WAITLISTED"));
+        book(other, otherMemberId).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This class is full"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM class_bookings WHERE member_id = ?", Integer.class, otherMemberId))
+                .isZero();
 
         cancel(first).andExpect(status().isOk());
 
-        assertThat(jdbc.queryForObject("SELECT status FROM class_bookings WHERE member_id = ?", String.class, otherMemberId))
-                .isEqualTo("CONFIRMED");
-        book(user, memberId).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status").value("WAITLISTED"));
+        book(other, otherMemberId).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+    }
+
+    @Test
+    void aSessionThatHasStarted_cannotBeBooked() throws Exception {
+        jdbc.update("UPDATE class_schedules SET start_time = now() - interval '2 days', end_time = now() - interval '47 hours' WHERE id = ?",
+                scheduleId);
+        book(user, memberId).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This class has already started"));
+    }
+
+    @Test
+    void aSessionOfAClassWithoutACategory_isListedForMembers() throws Exception {
+        // The dashboard creates classes without asking for a category.
+        jdbc.update("UPDATE classes SET category_id = ? WHERE gym_id = ?", UUID.randomUUID(), gymId);
+
+        mockMvc.perform(as(user, get("/api/class-schedules/gym/" + gymId))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(scheduleId.toString()));
+        mockMvc.perform(as(user, get("/api/class-schedules/gym/" + UUID.randomUUID()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void theFrontDeskSeesWhoBooked_andChecksThemInAndOut() throws Exception {
+        User desk = seedUser("STAFF");
+        String id = bookingId(book(desk, memberId).andExpect(status().isCreated()));
+
+        mockMvc.perform(as(desk, put("/api/bookings/" + id + "/check-in"))).andExpect(status().isOk());
+        mockMvc.perform(as(desk, get("/api/bookings/schedule/" + scheduleId))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].memberId").value(memberId.toString()))
+                .andExpect(jsonPath("$.data[0].checkedInAt").isNotEmpty())
+                .andExpect(jsonPath("$.data[0].checkedOutAt").isEmpty());
+
+        mockMvc.perform(as(desk, put("/api/bookings/" + id + "/check-out"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+
+        mockMvc.perform(as(user, get("/api/bookings/schedule/" + scheduleId))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -219,11 +258,15 @@ class MemberClassBookingIntegrationTest extends PostgresIntegrationTest {
     }
 
     private User seedUser() {
+        return seedUser("MEMBER");
+    }
+
+    private User seedUser(String role) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO users (id, organisation_id, email, first_name, last_name, role, status, email_verified)
-                VALUES (?, ?, ?, 'Mo', 'Member', 'MEMBER', 'ACTIVE', true)
-                """, id, orgId, "member-" + id + "@test.local");
+                VALUES (?, ?, ?, 'Mo', 'Member', ?, 'ACTIVE', true)
+                """, id, orgId, "member-" + id + "@test.local", role);
         return userRepository.findById(id).orElseThrow();
     }
 
