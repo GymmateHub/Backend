@@ -50,8 +50,24 @@ public class ClassScheduleRepositoryAdapter extends JpaDomainRepositoryAdapter<C
     }
 
     @Override
-    public boolean hasTrainerConflict(UUID trainerId, LocalDateTime startTime, LocalDateTime endTime) {
-        return jpaRepository.hasTrainerConflict(trainerId, startTime, endTime);
+    public List<ClassSchedule> findByTrainerIdStartingFrom(UUID trainerId, LocalDateTime from) {
+        return this.<List<ClassSchedule>>fromJpa(jpaRepository.findByTrainerIdStartingFrom(trainerId, from));
+    }
+
+    @Override
+    public List<UUID> lockTrainerAndFindOverlaps(UUID trainerId, LocalDateTime startTime, LocalDateTime endTime) {
+        jpaRepository.lockTrainer(trainerId.toString());
+        return jpaRepository.findTrainerOverlaps(trainerId, startTime, endTime);
+    }
+
+    @Override
+    public boolean assignTrainerIfFree(UUID id, UUID trainerId) {
+        return jpaRepository.assignTrainerIfFree(id, trainerId) == 1;
+    }
+
+    @Override
+    public boolean removeTrainer(UUID id, UUID trainerId) {
+        return jpaRepository.removeTrainer(id, trainerId) == 1;
     }
 
     @Override

@@ -8,6 +8,7 @@ import java.util.UUID;
 
 public record ScheduleResponse(
     UUID id,
+    UUID gymId,
     UUID classId,
     UUID trainerId,
     UUID areaId,
@@ -28,6 +29,7 @@ public record ScheduleResponse(
   public static ScheduleResponse from(ClassSchedule s) {
     return new ScheduleResponse(
         s.getId(),
+        s.getGymId(),
         s.getClassId(),
         s.getTrainerId(),
         s.getAreaId(),
@@ -44,7 +46,7 @@ public record ScheduleResponse(
 
   /** The same schedule without what staff write for each other, for members. */
   public ScheduleResponse withoutStaffNotes() {
-    return new ScheduleResponse(id, classId, trainerId, areaId, startTime, endTime, capacityOverride, bookedCount,
+    return new ScheduleResponse(id, gymId, classId, trainerId, areaId, startTime, endTime, capacityOverride, bookedCount,
         priceOverride, status, cancellationReason, null, null);
   }
 }

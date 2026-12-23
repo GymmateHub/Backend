@@ -141,7 +141,7 @@ class AuthenticationServiceTest {
         when(jwtService.extractIssuedAt("refresh")).thenReturn(new java.util.Date());
         when(jwtService.extractExpiration("refresh")).thenReturn(new java.util.Date(System.currentTimeMillis() + 60_000));
         when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(user));
-        when(gymDirectory.findDefaultActiveGymId(orgId)).thenReturn(java.util.Optional.of(gymId));
+        when(gymDirectory.findDefaultActiveGymId(orgId, null)).thenReturn(java.util.Optional.of(gymId));
         when(jwtService.generateToken(user, gymId)).thenReturn("access-with-gym");
 
         var tokens = authenticationService.refreshToken(

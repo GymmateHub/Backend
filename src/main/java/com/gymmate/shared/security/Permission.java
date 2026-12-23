@@ -48,7 +48,11 @@ public enum Permission {
     CLASSES_VIEW("classes:view"),
     /** Classes, categories, areas and schedules. */
     CLASSES_MANAGE("classes:manage"),
-    /** Bookings on behalf of members, check-in and check-out. */
+    /** Take and hand back class sessions, and run the bookings of one's own; read the others. */
+    CLASSES_TEACH("classes:teach"),
+    /** Fitness challenges members join. */
+    CHALLENGES_MANAGE("challenges:manage"),
+    /** Any session's bookings on behalf of members, check-in and check-out. */
     BOOKINGS_MANAGE("bookings:manage"),
 
     /** Any member's health data: metrics, workouts, goals, AI plans. */

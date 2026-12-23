@@ -144,7 +144,8 @@ class SecurityRemediationUnitTest {
         assertThat(membershipAccess.canManageMembership(membershipBId)).isFalse();
 
         BookingAccess bookingAccess = new BookingAccess(
-                identityApi, mock(OrganisationApi.class), mock(ClassBookingRepository.class));
+                identityApi, mock(OrganisationApi.class), mock(ClassBookingRepository.class),
+                mock(com.gymmate.scheduling.internal.application.port.ClassScheduleRepository.class));
         assertThat(bookingAccess.canAccessMember(memberAId)).isTrue();
         assertThat(bookingAccess.canAccessMember(memberBId)).isFalse();
     }

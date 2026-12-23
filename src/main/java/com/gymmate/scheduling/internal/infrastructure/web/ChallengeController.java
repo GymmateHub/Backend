@@ -28,7 +28,7 @@ public class ChallengeController {
   private final BookingAccess access;
 
   @PostMapping("/gym/{gymId}")
-  @PreAuthorize("hasAuthority('classes:manage')")
+  @PreAuthorize("hasAuthority('challenges:manage')")
   @Operation(summary = "Create challenge", description = "Members complete it by attending targetClasses of the gym's classes between the two dates")
   public ResponseEntity<ApiResponse<ChallengeResponse>> create(@PathVariable UUID gymId, @Valid @RequestBody ChallengeRequest request) {
     return ResponseEntity.status(HttpStatus.CREATED)
@@ -56,21 +56,21 @@ public class ChallengeController {
   }
 
   @GetMapping("/{id}/participants")
-  @PreAuthorize("hasAuthority('bookings:manage')")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'challenges:manage')")
   @Operation(summary = "List who joined, with their progress", description = "Staff only. Most classes attended first")
   public ResponseEntity<ApiResponse<List<ChallengeProgressResponse>>> participants(@PathVariable UUID id) {
     return ResponseEntity.ok(ApiResponse.success(challengeService.participants(id)));
   }
 
   @PutMapping("/{id}")
-  @PreAuthorize("hasAuthority('classes:manage')")
+  @PreAuthorize("hasAuthority('challenges:manage')")
   @Operation(summary = "Update challenge", description = "To end one early, set its end date")
   public ResponseEntity<ApiResponse<ChallengeResponse>> update(@PathVariable UUID id, @Valid @RequestBody ChallengeRequest request) {
     return ResponseEntity.ok(ApiResponse.success(challengeService.update(id, request), "Challenge updated"));
   }
 
   @DeleteMapping("/{id}")
-  @PreAuthorize("hasAuthority('classes:manage')")
+  @PreAuthorize("hasAuthority('challenges:manage')")
   @Operation(summary = "Delete challenge", description = "Removes it for everyone who joined; bookings and check-ins stay")
   public ResponseEntity<ApiResponse<Void>> delete(@PathVariable UUID id) {
     challengeService.delete(id);

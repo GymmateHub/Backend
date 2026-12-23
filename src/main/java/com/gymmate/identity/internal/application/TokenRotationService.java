@@ -89,7 +89,7 @@ public class TokenRotationService {
   private UUID resolveValidatedGymId(User user, UUID requestedGymId) {
     if (requestedGymId == null) {
       return user.getOrganisationId() != null
-          ? gymDirectory.findDefaultActiveGymId(user.getOrganisationId()).orElse(null)
+          ? gymDirectory.findDefaultActiveGymId(user.getOrganisationId(), null).orElse(null)
           : null;
     }
     if (user.getRole() == UserRole.SUPER_ADMIN) {

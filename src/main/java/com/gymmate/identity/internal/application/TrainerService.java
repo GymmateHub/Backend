@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -50,7 +51,7 @@ public class TrainerService {
     @Transactional
     public Trainer createTrainer(UUID userId, String[] specializations, String bio,
                                  BigDecimal hourlyRate, BigDecimal commissionRate,
-                                 LocalDate hireDate, String employmentType) {
+                                 LocalDate hireDate, String employmentType, UUID homeGymId) {
         // Verify user exists
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId.toString()));
@@ -72,6 +73,7 @@ public class TrainerService {
         // Create trainer
         Trainer trainer = Trainer.builder()
                 .userId(userId)
+                .homeGymId(homeGymId)
                 .specializations(specializations)
                 .bio(bio)
                 .hourlyRate(hourlyRate)
@@ -104,6 +106,11 @@ public class TrainerService {
     public Trainer findByUserId(UUID userId) {
         return trainerRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trainer", "userId=" + userId));
+    }
+
+    /** The gym that invited the trainer; empty when unknown. */
+    public Optional<UUID> findHomeGymId(UUID userId) {
+        return trainerRepository.findByUserId(userId).map(Trainer::getHomeGymId);
     }
 
     /**

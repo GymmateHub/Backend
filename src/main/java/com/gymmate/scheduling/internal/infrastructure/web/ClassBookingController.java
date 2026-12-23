@@ -30,7 +30,7 @@ public class ClassBookingController {
 
   @PostMapping
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessMember(#request.memberId()) and @bookingAccess.canAccessGym(#request.gymId())")
+  @PreAuthorize("(hasAnyAuthority('bookings:manage', 'self:service') or @bookingAccess.teachesSession(#request.scheduleId())) and @bookingAccess.canAccessMember(#request.memberId()) and @bookingAccess.canAccessGym(#request.gymId())")
   @Operation(summary = "Create booking", description = "Book a place in a session. Refused when it is full or has started")
   public ResponseEntity<ApiResponse<BookingResponse>> createBooking(@Valid @RequestBody CreateBookingRequest request) {
     ClassBooking booking = bookingCoordinator.createBooking(request.gymId(), request.memberId(), request.scheduleId(), request.memberNotes());
@@ -39,7 +39,7 @@ public class ClassBookingController {
 
   @GetMapping("/{id}")
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessBooking(#id)")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'classes:teach', 'self:service') and @bookingAccess.canAccessBooking(#id)")
   public ResponseEntity<ApiResponse<BookingResponse>> getBooking(@PathVariable UUID id) {
     ClassBooking booking = bookingService.getBooking(id);
     return ResponseEntity.ok(ApiResponse.success(BookingResponse.from(booking)));
@@ -47,7 +47,7 @@ public class ClassBookingController {
 
   @GetMapping("/member/{memberId}")
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessMember(#memberId)")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'classes:teach', 'self:service') and @bookingAccess.canAccessMember(#memberId)")
   public ResponseEntity<ApiResponse<List<BookingResponse>>> getBookingsByMember(@PathVariable UUID memberId) {
     List<ClassBooking> bookings = bookingService.getBookingsByMember(memberId);
     List<BookingResponse> res = bookings.stream().map(BookingResponse::from).collect(Collectors.toList());
@@ -56,7 +56,7 @@ public class ClassBookingController {
 
   @GetMapping("/schedule/{scheduleId}")
 
-  @PreAuthorize("hasAuthority('bookings:manage')")
+  @PreAuthorize("hasAnyAuthority('bookings:manage', 'classes:teach')")
   public ResponseEntity<ApiResponse<List<BookingResponse>>> getBookingsBySchedule(@PathVariable UUID scheduleId) {
     List<ClassBooking> bookings = bookingService.getBookingsBySchedule(scheduleId);
     List<BookingResponse> res = bookings.stream().map(BookingResponse::from).collect(Collectors.toList());
@@ -65,7 +65,7 @@ public class ClassBookingController {
 
   @PutMapping("/{id}/cancel")
 
-  @PreAuthorize("hasAnyAuthority('bookings:manage', 'self:service') and @bookingAccess.canAccessBooking(#id)")
+  @PreAuthorize("(hasAnyAuthority('bookings:manage', 'self:service') or @bookingAccess.teachesBooking(#id)) and @bookingAccess.canAccessBooking(#id)")
   public ResponseEntity<ApiResponse<BookingResponse>> cancelBooking(@PathVariable UUID id, @RequestParam(required = false) String reason) {
     ClassBooking booking = bookingCoordinator.cancelBooking(id, reason == null ? "Cancelled by user" : reason);
     return ResponseEntity.ok(ApiResponse.success(BookingResponse.from(booking), "Booking cancelled"));
@@ -73,7 +73,7 @@ public class ClassBookingController {
 
   @PutMapping("/{id}/check-in")
 
-  @PreAuthorize("hasAuthority('bookings:manage')")
+  @PreAuthorize("hasAuthority('bookings:manage') or @bookingAccess.teachesBooking(#id)")
   public ResponseEntity<ApiResponse<BookingResponse>> checkIn(@PathVariable UUID id) {
     ClassBooking booking = bookingService.checkIn(id);
     return ResponseEntity.ok(ApiResponse.success(BookingResponse.from(booking), "Checked in"));
@@ -81,7 +81,7 @@ public class ClassBookingController {
 
   @PutMapping("/{id}/check-out")
 
-  @PreAuthorize("hasAuthority('bookings:manage')")
+  @PreAuthorize("hasAuthority('bookings:manage') or @bookingAccess.teachesBooking(#id)")
   public ResponseEntity<ApiResponse<BookingResponse>> checkOut(@PathVariable UUID id) {
     ClassBooking booking = bookingService.checkOut(id);
     return ResponseEntity.ok(ApiResponse.success(BookingResponse.from(booking), "Checked out"));

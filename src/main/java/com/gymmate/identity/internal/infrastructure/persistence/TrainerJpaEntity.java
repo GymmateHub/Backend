@@ -25,6 +25,9 @@ public class TrainerJpaEntity extends TenantJpaEntity {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
+    @Column(name = "home_gym_id")
+    private UUID homeGymId;
+
     // Professional info
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(columnDefinition = "text[]")

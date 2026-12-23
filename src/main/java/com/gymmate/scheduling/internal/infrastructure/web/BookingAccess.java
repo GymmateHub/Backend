@@ -1,8 +1,10 @@
 package com.gymmate.scheduling.internal.infrastructure.web;
 
 import com.gymmate.identity.api.IdentityApi;
+import com.gymmate.identity.api.dto.TrainerSummary;
 import com.gymmate.organisation.api.OrganisationApi;
 import com.gymmate.scheduling.internal.application.port.ClassBookingRepository;
+import com.gymmate.scheduling.internal.application.port.ClassScheduleRepository;
 import com.gymmate.scheduling.internal.domain.ClassBooking;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.shared.multitenancy.TenantContext;
@@ -17,8 +19,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Enforces member ownership and tenant scoping for {@code self:service} callers
- * on class booking endpoints.
+ * Enforces member ownership and tenant scoping for {@code self:service} callers on class booking
+ * endpoints, and that a trainer ({@code classes:teach}) changes only their own sessions' bookings.
  */
 @Component("bookingAccess")
 @RequiredArgsConstructor
@@ -27,13 +29,14 @@ public class BookingAccess {
     private final IdentityApi identityApi;
     private final OrganisationApi organisationApi;
     private final ClassBookingRepository bookingRepository;
+    private final ClassScheduleRepository scheduleRepository;
 
     public boolean canAccessMember(UUID memberId) {
         Optional<TenantAwareUserDetails> caller = caller();
         if (caller.isEmpty() || memberId == null) {
             return false;
         }
-        if (has(caller.get(), Permission.BOOKINGS_MANAGE)) {
+        if (has(caller.get(), Permission.BOOKINGS_MANAGE) || has(caller.get(), Permission.CLASSES_TEACH)) {
             UUID tenantId = TenantContext.getCurrentTenantId();
             if (tenantId == null) {
                 return true;
@@ -51,6 +54,27 @@ public class BookingAccess {
                 .map(ClassBooking::getMemberId)
                 .map(this::canAccessMember)
                 .orElse(true);
+    }
+
+    /** The caller is the trainer of this session. */
+    public boolean teachesSession(UUID scheduleId) {
+        if (scheduleId == null) {
+            return false;
+        }
+        return caller()
+                .filter(user -> has(user, Permission.CLASSES_TEACH))
+                .flatMap(user -> identityApi.findTrainerByUserId(user.getUserId()))
+                .filter(TrainerSummary::active)
+                .flatMap(trainer -> scheduleRepository.findById(scheduleId)
+                        .filter(session -> trainer.id().equals(session.getTrainerId())))
+                .isPresent();
+    }
+
+    public boolean teachesBooking(UUID bookingId) {
+        return bookingRepository.findById(bookingId)
+                .map(ClassBooking::getClassScheduleId)
+                .map(this::teachesSession)
+                .orElse(false);
     }
 
     public boolean canAccessGym(UUID gymId) {
