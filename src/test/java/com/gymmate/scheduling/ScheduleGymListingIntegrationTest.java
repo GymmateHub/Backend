@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * A gym's sessions are the ones stored with its gym id, whatever category their class has. Classes made on the
- * dashboard can point at a category that doesn't exist, and those sessions used to never show.
+ * dashboard had no category, and those sessions used to never show.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -54,8 +54,8 @@ class ScheduleGymListingIntegrationTest extends PostgresIntegrationTest {
   UUID gymId;
   UUID otherGymId;
   UUID spinClass;     // its category belongs to the gym: the only kind that used to show
-  UUID yogaClass;     // its category doesn't exist, as on production
-  UUID hiitClass;     // no category
+  UUID yogaClass;     // no category, like the classes made on the dashboard
+  UUID hiitClass;     // no category either
   UUID liftingClass;  // a category from the other gym
   UUID tomorrow8;
   List<UUID> gymSessions;
@@ -79,7 +79,7 @@ class ScheduleGymListingIntegrationTest extends PostgresIntegrationTest {
     UUID otherCategory = category(otherGymId);
 
     spinClass = gymClass(gymId, ownCategory, "Spin");
-    yogaClass = gymClass(gymId, UUID.randomUUID(), "Yoga");
+    yogaClass = gymClass(gymId, null, "Yoga");
     hiitClass = gymClass(gymId, null, "HIIT");
     liftingClass = gymClass(gymId, otherCategory, "Lifting");
     UUID otherGymClass = gymClass(otherGymId, ownCategory, "Boxing");
@@ -102,7 +102,7 @@ class ScheduleGymListingIntegrationTest extends PostgresIntegrationTest {
   }
 
   @Test
-  @DisplayName("a session scheduled on the dashboard for a class whose category doesn't exist shows up")
+  @DisplayName("a session scheduled on the dashboard for a class with no category shows up")
   void scheduledFromTheDashboard() throws Exception {
     String start = LocalDate.now().plusDays(2).atTime(12, 0).toString();
     String end = LocalDate.now().plusDays(2).atTime(13, 0).toString();

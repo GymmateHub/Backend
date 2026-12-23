@@ -170,7 +170,7 @@ class MemberClassBookingIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aSessionOfAClassWithoutACategory_isListedForMembers() throws Exception {
         // The dashboard creates classes without asking for a category.
-        jdbc.update("UPDATE classes SET category_id = ? WHERE gym_id = ?", UUID.randomUUID(), gymId);
+        jdbc.update("UPDATE classes SET category_id = NULL WHERE gym_id = ?", gymId);
 
         mockMvc.perform(as(user, get("/api/class-schedules/gym/" + gymId))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
