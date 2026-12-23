@@ -32,7 +32,7 @@ public class GymRepositoryAdapter extends JpaDomainRepositoryAdapter<Gym, UUID, 
 
     @Override
     public List<Gym> findByOrganisationIdAndStatus(UUID organisationId, GymStatus status) {
-        return this.<List<Gym>>fromJpa(jpaRepository.findByOrganisationIdAndStatus(organisationId, status));
+        return this.<List<Gym>>fromJpa(jpaRepository.findByOrganisationIdAndStatusOrderByCreatedAtAscIdAsc(organisationId, status));
     }
 
     @Override

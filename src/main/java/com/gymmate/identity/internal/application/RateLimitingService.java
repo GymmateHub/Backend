@@ -26,6 +26,9 @@ public class RateLimitingService {
     Map.entry("/api/auth/login", new RateLimitConfig(20, Duration.ofMinutes(15))),
     Map.entry("/api/auth/register/owner", new RateLimitConfig(10, Duration.ofMinutes(60))),
     Map.entry("/api/auth/register/member", new RateLimitConfig(15, Duration.ofMinutes(60))),
+    // Join code lookups (the code is a query parameter so every code shares this bucket):
+    // a few tries per member, with room for a class of new members on the gym's Wi-Fi.
+    Map.entry("/api/auth/register/join-code", new RateLimitConfig(30, Duration.ofMinutes(15))),
     Map.entry("/api/users/register/gym-owner", new RateLimitConfig(10, Duration.ofMinutes(60))),
     Map.entry("/api/auth/password-reset/request", new RateLimitConfig(10, Duration.ofMinutes(60))),
     Map.entry("/api/auth/password-reset/confirm", new RateLimitConfig(15, Duration.ofMinutes(15))),

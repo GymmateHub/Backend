@@ -1,6 +1,7 @@
 package com.gymmate.onboarding.internal.application;
 
 import com.gymmate.identity.api.IdentityApi;
+import com.gymmate.onboarding.internal.application.dto.JoinCodeResponse;
 import com.gymmate.onboarding.internal.application.dto.MemberRegistrationRequest;
 import com.gymmate.identity.api.dto.NewUserRegistration;
 import com.gymmate.onboarding.internal.application.dto.OwnerRegistrationRequest;
@@ -9,7 +10,11 @@ import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.dto.InitialGymCommand;
 import com.gymmate.shared.constants.UserRole;
 import com.gymmate.shared.exception.DomainException;
+import com.gymmate.shared.exception.NotFoundException;
+import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.shared.util.CurrencyResolver;
+import com.gymmate.whitelabel.api.WhitelabelApi;
+import com.gymmate.whitelabel.api.dto.WhitelabelBrand;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -32,6 +38,10 @@ public class OnboardingService {
 
     private final IdentityApi identityApi;
     private final OrganisationApi organisationApi;
+    private final WhitelabelApi whitelabelApi;
+
+    /** Organisation slugs are at most this long (organisations.slug is VARCHAR(100)). */
+    private static final int MAX_JOIN_CODE_LENGTH = 100;
 
     /**
      * Registers a gym owner: inactive user (pending OTP), organisation hub with default
@@ -99,14 +109,9 @@ public class OnboardingService {
             throw new DomainException("INVALID_REQUEST", "Gym slug is required for public registration");
         }
 
-        // "URL pattern: app.gymmatehub.com/join/:gymSlug" — the slug currently identifies the
-        // organisation; members join its first active gym.
-        UUID organisationId = organisationApi.getOrganisationIdBySlug(request.gymSlug());
-        List<GymSummary> gyms = organisationApi.getActiveGyms(organisationId);
-        if (gyms.isEmpty()) {
-            throw new DomainException("NO_ACTIVE_GYM", "No active gym find for this link");
-        }
-        UUID gymId = gyms.get(0).id();
+        JoinTarget target = resolveJoinCode(request.gymSlug());
+        UUID organisationId = target.organisationId();
+        UUID gymId = target.gym().id();
 
         if (identityApi.emailExists(request.email())) {
             throw new DomainException("USER_ALREADY_EXISTS", "User already exists. Please login.");
@@ -121,5 +126,55 @@ public class OnboardingService {
         identityApi.createMemberProfile(userId, gymId);
 
         return userId;
+    }
+
+    /**
+     * The gym a join code leads to, so the member app can show it before the member types their
+     * details. Resolves the code exactly as {@link #registerMember} does, so the gym shown is the
+     * gym the member is registered at.
+     *
+     * @throws NotFoundException when no organisation uses the code
+     * @throws DomainException NO_ACTIVE_GYM when the organisation has no active gym
+     */
+    @Transactional(readOnly = true)
+    public JoinCodeResponse lookupJoinCode(String code) {
+        JoinTarget target = resolveJoinCode(code);
+        WhitelabelBrand brand = whitelabelApi.findBrand(target.organisationId(), target.gym().id());
+        String name = StringUtils.hasText(brand.brandName()) ? brand.brandName().strip() : target.gym().name();
+        return new JoinCodeResponse(target.code(), name, brand.logoUrl());
+    }
+
+    /**
+     * A join code is the organisation's slug (owners and staff find it on the dashboard under
+     * Settings and Members). Case and surrounding spaces are ignored. Members join the organisation's first active gym: the oldest, which
+     * is also the gym their sign-in token carries.
+     */
+    private JoinTarget resolveJoinCode(String code) {
+        String normalized = code == null ? "" : code.strip().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty()) {
+            throw new DomainException("INVALID_REQUEST", "Enter your gym's join code.");
+        }
+        if (normalized.length() > MAX_JOIN_CODE_LENGTH) {
+            throw unknownJoinCode();
+        }
+        UUID organisationId;
+        try {
+            organisationId = organisationApi.getOrganisationIdBySlug(normalized);
+        } catch (ResourceNotFoundException e) {
+            throw unknownJoinCode();
+        }
+        List<GymSummary> gyms = organisationApi.getActiveGyms(organisationId);
+        if (gyms.isEmpty()) {
+            throw new DomainException("NO_ACTIVE_GYM",
+                    "This gym isn't taking new members in the app right now. Please ask the front desk.");
+        }
+        return new JoinTarget(normalized, organisationId, gyms.get(0));
+    }
+
+    private static NotFoundException unknownJoinCode() {
+        return new NotFoundException("We couldn't find a gym with that join code.");
+    }
+
+    private record JoinTarget(String code, UUID organisationId, GymSummary gym) {
     }
 }

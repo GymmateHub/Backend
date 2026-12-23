@@ -27,7 +27,7 @@ class EndpointPermissionTest {
     private static final Set<String> NO_RULE = Set.of(
             "GET /", "GET /health",
             "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/refresh",
-            "POST /api/auth/register/owner", "POST /api/auth/register/member",
+            "POST /api/auth/register/owner", "POST /api/auth/register/member", "GET /api/auth/register/join-code",
             "POST /api/auth/register/verify-otp", "POST /api/auth/register/resend-otp",
             "POST /api/auth/password-reset/request", "POST /api/auth/password-reset/confirm",
             "GET /api/auth/invite/validate", "POST /api/auth/invite/accept",

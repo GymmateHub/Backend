@@ -16,6 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -138,5 +140,40 @@ class OrganisationServiceTest {
         // Assert
         assertNotNull(result);
         verify(organisationRepository, times(2)).save(any(Organisation.class));
+    }
+
+    // ---- slugs are the join codes members type in the app ----
+
+    private static final String APP_ACCEPTS = "^[a-z0-9]+(?:-[a-z0-9]+)*$";
+
+    @Test
+    void generateSlug_makesCodesTheAppAccepts() {
+        when(organisationRepository.existsBySlug(anyString())).thenReturn(false);
+
+        assertThat(organisationService.generateSlug("Kemi's Organisation")).isEqualTo("kemis-organisation");
+        assertThat(organisationService.generateSlug("  Gym Kink  ")).isEqualTo("gym-kink");
+        assertThat(organisationService.generateSlug("Iron -- Temple!")).isEqualTo("iron-temple");
+        assertThat(organisationService.generateSlug("Café Fitness Zürich")).isEqualTo("cafe-fitness-zurich");
+        assertThat(organisationService.generateSlug("ISTANBUL Gym")).isEqualTo("istanbul-gym");
+        assertThat(organisationService.generateSlug("-Gym-")).isEqualTo("gym");
+    }
+
+    @Test
+    void generateSlug_nameWithoutLatinLettersFallsBackToGym() {
+        when(organisationRepository.existsBySlug("gym")).thenReturn(true);
+        when(organisationRepository.existsBySlug("gym-1")).thenReturn(false);
+
+        assertThat(organisationService.generateSlug("نادي الرياض")).isEqualTo("gym-1").matches(APP_ACCEPTS);
+    }
+
+    @Test
+    void generateSlug_fitsTheColumnWithASuffix() {
+        when(organisationRepository.existsBySlug(anyString())).thenReturn(false);
+        String longName = "Very Long Gym Name ".repeat(10);
+
+        String slug = organisationService.generateSlug(longName);
+
+        assertThat(slug.length()).isLessThanOrEqualTo(90);
+        assertThat(slug).matches(APP_ACCEPTS);
     }
 }
