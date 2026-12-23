@@ -7,7 +7,6 @@ import com.gymmate.identity.api.IdentityApi;
 import com.gymmate.membership.api.MembershipApi;
 import com.gymmate.organisation.api.OrganisationApi;
 import com.gymmate.organisation.api.dto.DirectoryEntry;
-import com.gymmate.scheduling.api.ClassesFacade;
 import com.gymmate.shared.exception.BadRequestException;
 import com.gymmate.shared.exception.NotFoundException;
 import com.gymmate.shared.multitenancy.TenantScope;
@@ -47,7 +46,6 @@ public class DirectoryService {
 
     private final OrganisationApi organisations;
     private final WhitelabelApi whitelabel;
-    private final ClassesFacade classes;
     private final MembershipApi memberships;
     private final IdentityApi identity;
 
@@ -135,7 +133,6 @@ public class DirectoryService {
                     brand.primaryColor(), brand.secondaryColor(), brand.supportEmail(), brand.supportPhone(),
                     toLocation(home),
                     entry.gyms().stream().skip(1).map(DirectoryService::toLocation).toList(),
-                    classes.listActiveClasses(home.id()),
                     memberships.listActivePlans(home.id()),
                     identity.listTeam(entry.organisationId()));
         }

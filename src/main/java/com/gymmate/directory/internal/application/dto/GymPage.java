@@ -2,7 +2,6 @@ package com.gymmate.directory.internal.application.dto;
 
 import com.gymmate.identity.api.dto.TeamTrainer;
 import com.gymmate.membership.api.dto.PlanInfo;
-import com.gymmate.scheduling.api.dto.ClassInfo;
 
 import java.util.List;
 
@@ -10,7 +9,7 @@ import java.util.List;
  * A listed gym's page. Public: every field here is readable by anyone, so it holds no internal
  * ids, and the contacts are the ones the owner chose to show under Branding.
  *
- * @param location       where people who join go; classes and plans are this location's
+ * @param location       where people who join go; the plans are this location's
  * @param otherLocations the organisation's other active gyms
  */
 public record GymPage(
@@ -23,7 +22,6 @@ public record GymPage(
         String supportPhone,
         Location location,
         List<Location> otherLocations,
-        List<ClassInfo> classes,
         List<PlanInfo> plans,
         List<TeamTrainer> trainers) {
 
