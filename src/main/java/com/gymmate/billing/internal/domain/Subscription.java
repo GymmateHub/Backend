@@ -148,6 +148,16 @@ public class Subscription extends BaseAuditEntity {
         this.tier = newTier;
     }
 
+    /** Puts the organisation on a tier from now until {@code until}, whatever state it was in. */
+    public void grant(SubscriptionTier newTier, LocalDateTime now, LocalDateTime until) {
+        this.tier = newTier;
+        this.currentPeriodStart = now;
+        this.currentPeriodEnd = until;
+        this.cancelAtPeriodEnd = false;
+        this.cancelledAt = null;
+        activate();
+    }
+
     public void renewPeriod(LocalDateTime newStart, LocalDateTime newEnd) {
         this.currentPeriodStart = newStart;
         this.currentPeriodEnd = newEnd;

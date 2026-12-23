@@ -4,7 +4,9 @@ import com.gymmate.organisation.api.OrganisationApi;
 import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.dto.InitialGymCommand;
 import com.gymmate.organisation.api.dto.OrganisationBillingInfo;
+import com.gymmate.organisation.api.dto.OrganisationDetails;
 import com.gymmate.organisation.api.dto.OrganisationInfo;
+import com.gymmate.organisation.api.dto.OrganisationPlan;
 import com.gymmate.organisation.api.dto.StripeConnectState;
 import com.gymmate.organisation.internal.application.port.GymRepository;
 import com.gymmate.organisation.internal.domain.Gym;
@@ -102,6 +104,21 @@ public class OrganisationApiService implements OrganisationApi {
                 .getContent().stream()
                 .map(OrganisationApiService::toSummary)
                 .toList();
+    }
+
+    @Override
+    public OrganisationDetails getOrganisationDetails(UUID organisationId) {
+        OrganisationInfo organisation = toSummary(organisationService.getById(organisationId));
+        OrganisationLimitService.OrganisationUsage usage = organisationLimitService.getUsage(organisationId);
+        return new OrganisationDetails(organisation, usage.currentGyms(), usage.maxGyms(),
+                usage.currentMembers(), usage.maxMembers(), usage.currentStaff(), usage.maxStaff());
+    }
+
+    @Override
+    @Transactional
+    public void applyPlan(UUID organisationId, OrganisationPlan plan) {
+        organisationService.updateSubscription(organisationId, plan.name(), plan.status(), plan.expiresAt());
+        organisationService.updateLimits(organisationId, plan.maxGyms(), plan.maxMembers(), plan.maxStaff());
     }
 
     // ---- provisioning ----
