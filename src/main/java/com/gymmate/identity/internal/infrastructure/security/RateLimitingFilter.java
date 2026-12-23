@@ -18,7 +18,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 // src/main/java/com/gymmate/shared/security/filter/RateLimitingFilter.java
 @Component
@@ -82,9 +85,25 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     return getClientIpAddress(request);
   }
 
+  /**
+   * The visitor's address (set by {@code ClientIpFilter}). IPv6 visitors are counted by their /64
+   * network: one connection is usually given a whole /64, so it could use a new address per request.
+   */
   private String getClientIpAddress(HttpServletRequest request) {
-    // Rely on request.getRemoteAddr() (populated from trusted proxies when server.forward-headers-strategy=framework)
-    return request.getRemoteAddr();
+    String address = request.getRemoteAddr();
+    if (address == null || !address.contains(":")) {
+      return address;
+    }
+    try {
+      byte[] bytes = InetAddress.getByName(address).getAddress();
+      if (bytes.length != 16) {
+        return address;
+      }
+      Arrays.fill(bytes, 8, 16, (byte) 0);
+      return InetAddress.getByAddress(bytes).getHostAddress() + "/64";
+    } catch (UnknownHostException e) {
+      return address;
+    }
   }
 
   private void handleRateLimitExceeded(HttpServletResponse response,
