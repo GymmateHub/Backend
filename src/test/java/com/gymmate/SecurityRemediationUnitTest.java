@@ -192,5 +192,6 @@ class SecurityRemediationUnitTest {
         assertThat(service.getLimitForEndpoint("/api/auth/login")).isEqualTo(20);
         assertThat(service.getLimitForEndpoint("/api/auth/password-reset/request")).isEqualTo(10);
         assertThat(service.getLimitForEndpoint("/api/auth/register/verify-otp")).isEqualTo(15);
+        assertThat(service.getLimitForEndpoint("/api/auth/register/join-code")).isEqualTo(30);
     }
 }

@@ -39,6 +39,7 @@ GET /api/analytics/revenue/gym/{gymId}
 GET /api/auth/current-gym
 GET /api/auth/email-status/{userId}
 GET /api/auth/invite/validate
+GET /api/auth/register/join-code
 GET /api/bookings/member/{memberId}
 GET /api/bookings/schedule/{scheduleId}
 GET /api/bookings/schedule/{scheduleId}/waitlist

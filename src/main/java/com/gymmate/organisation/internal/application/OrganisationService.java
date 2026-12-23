@@ -12,8 +12,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -245,15 +247,28 @@ public class OrganisationService {
         return organisation.getOwnerUserId() != null && organisation.getOwnerUserId().equals(userId);
     }
 
+    /** Room for a "-NN" suffix inside organisations.slug (VARCHAR(100)). */
+    private static final int MAX_BASE_SLUG_LENGTH = 90;
+
     /**
-     * Generate a unique slug from organisation name.
+     * Generate a unique slug from organisation name. The slug is the join code members type in
+     * the app, which accepts lowercase letters and digits joined by single hyphens, so accents
+     * are dropped ("Café" becomes "cafe"), there is never a hyphen at either end, and a name
+     * with no Latin letters or digits falls back to "gym".
      */
     public String generateSlug(String name) {
-        String baseSlug = name.toLowerCase()
+        String baseSlug = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9\\s-]", "")
-                .replaceAll("\\s+", "-")
-                .replaceAll("-+", "-")
-                .trim();
+                .replaceAll("[\\s-]+", "-")
+                .replaceAll("^-|-$", "");
+        if (baseSlug.length() > MAX_BASE_SLUG_LENGTH) {
+            baseSlug = baseSlug.substring(0, MAX_BASE_SLUG_LENGTH).replaceAll("-$", "");
+        }
+        if (baseSlug.isEmpty()) {
+            baseSlug = "gym";
+        }
 
         String slug = baseSlug;
         int counter = 1;

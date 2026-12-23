@@ -23,9 +23,11 @@ public interface GymJpaRepository extends JpaRepository<GymJpaEntity, UUID> {
     List<GymJpaEntity> findByOrganisationId(UUID organisationId);
 
     /**
-     * Find all active gyms belonging to an organisation.
+     * An organisation's gyms with a status, oldest first (id breaks ties: ids are uuidv7, so
+     * time-ordered). The order matters: members who join with the organisation's code are
+     * registered at the first active gym, and their sign-in token carries the same gym.
      */
-    List<GymJpaEntity> findByOrganisationIdAndStatus(UUID organisationId, GymStatus status);
+    List<GymJpaEntity> findByOrganisationIdAndStatusOrderByCreatedAtAscIdAsc(UUID organisationId, GymStatus status);
 
     /**
      * Count gyms in an organisation.

@@ -22,7 +22,8 @@ public interface GymRepository extends DomainRepository<Gym, UUID> {
     List<Gym> findByOrganisationId(UUID organisationId);
 
     /**
-     * Find all active gyms belonging to an organisation.
+     * An organisation's gyms with a status, oldest first. Members who join with the organisation's
+     * code are registered at the first active gym, and their sign-in token carries the same gym.
      */
     List<Gym> findByOrganisationIdAndStatus(UUID organisationId, GymStatus status);
 
