@@ -2,6 +2,8 @@ package com.gymmate.identity.internal.infrastructure.web;
 
 import com.gymmate.shared.dto.ApiResponse;
 import com.gymmate.shared.multitenancy.TenantContext;
+import com.gymmate.shared.security.CurrentUser;
+import com.gymmate.shared.security.Permission;
 import com.gymmate.shared.security.TenantAwareUserDetails;
 import com.gymmate.identity.internal.application.dto.TeamTrainerResponse;
 import com.gymmate.identity.internal.application.dto.TrainerCreateRequest;
@@ -15,6 +17,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -45,7 +48,8 @@ public class TrainerController {
                 request.hourlyRate(),
                 request.commissionRate(),
                 request.hireDate(),
-                request.employmentType()
+                request.employmentType(),
+                null
         );
         TrainerResponse response = TrainerResponse.fromEntity(trainer);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -139,8 +143,14 @@ public class TrainerController {
 
     @PatchMapping("/{id}/toggle-accepting")
 
-    @PreAuthorize("hasAuthority('classes:manage')")
+    @PreAuthorize("hasAnyAuthority('classes:manage', 'classes:teach')")
+    @Operation(summary = "Toggle accepting clients", description = "A trainer may only change their own")
     public ResponseEntity<ApiResponse<TrainerResponse>> toggleAcceptingClients(@PathVariable UUID id) {
+        boolean manages = CurrentUser.requirePrincipal().getAuthorities().stream()
+                .anyMatch(a -> Permission.CLASSES_MANAGE.authority().equals(a.getAuthority()));
+        if (!manages && !CurrentUser.requireUserId().equals(trainerService.findById(id).getUserId())) {
+            throw new AccessDeniedException("Trainers can only change their own profile");
+        }
         Trainer trainer = trainerService.toggleAcceptingClients(id);
         TrainerResponse response = TrainerResponse.fromEntity(trainer);
         return ResponseEntity.ok(ApiResponse.success(response, "Accepting clients status toggled"));

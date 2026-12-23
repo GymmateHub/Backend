@@ -3,6 +3,7 @@ package com.gymmate.scheduling.internal.application;
 import com.gymmate.scheduling.internal.domain.GymClass;
 import com.gymmate.scheduling.internal.application.port.ClassCategoryRepository;
 import com.gymmate.scheduling.internal.application.port.GymClassRepository;
+import com.gymmate.organisation.api.OrganisationApi;
 import com.gymmate.shared.exception.DomainException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class GymClassService {
   private final GymClassRepository classRepository;
   private final ClassCategoryRepository categoryRepository;
+  private final OrganisationApi organisationApi;
 
   public GymClass createClass(GymClass gymClass, UUID gymId) {
     requireGymCategory(gymClass.getCategoryId(), gymId);
@@ -32,7 +34,8 @@ public class GymClassService {
   }
 
   public List<GymClass> listByGym(UUID gymId) {
-    return classRepository.findByGymId(gymId);
+    // Another organisation's gym counts as having none.
+    return organisationApi.findGym(gymId).isPresent() ? classRepository.findByGymId(gymId) : List.of();
   }
 
   public GymClass updateClass(GymClass gymClass) {

@@ -361,7 +361,7 @@ public class AuthenticationService {
             case STAFF -> staffService.createStaff(user.getId(), "Staff", "General",
                     null, java.time.LocalDate.now(), "full_time");
             case TRAINER -> trainerService.createTrainer(user.getId(), new String[0], null,
-                    null, null, java.time.LocalDate.now(), "full_time");
+                    null, null, java.time.LocalDate.now(), "full_time", validated.gymId());
             default -> {
                 // ADMIN and other org-level roles have no separate domain profile.
             }
@@ -581,7 +581,10 @@ public class AuthenticationService {
             return null;
         }
         try {
-            return gymDirectory.findDefaultActiveGymId(user.getOrganisationId()).orElse(null);
+            UUID homeGymId = user.getRole() == UserRole.TRAINER
+                    ? trainerService.findHomeGymId(user.getId()).orElse(null)
+                    : null;
+            return gymDirectory.findDefaultActiveGymId(user.getOrganisationId(), homeGymId).orElse(null);
         } catch (Exception e) {
             log.debug("Could not resolve active gym for user {}: {}", user.getEmail(), e.getMessage());
         }

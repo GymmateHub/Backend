@@ -42,10 +42,17 @@ class RolePermissionsTest {
     }
 
     @Test
-    void trainerRunsClassesAndHealthButNotSales() {
+    void trainerTeachesAndSeesHealthButNotTimetableOrSales() {
         assertThat(RolePermissions.of(UserRole.TRAINER))
-                .contains(CLASSES_MANAGE, BOOKINGS_MANAGE, HEALTH_MANAGE, MEMBERS_VIEW)
-                .doesNotContain(MEMBERS_MANAGE, LEADS_MANAGE, POS_OPERATE, INVENTORY_MANAGE);
+                .contains(CLASSES_VIEW, CLASSES_TEACH, CHALLENGES_MANAGE, HEALTH_MANAGE, MEMBERS_VIEW)
+                .doesNotContain(CLASSES_MANAGE, BOOKINGS_MANAGE, MEMBERS_MANAGE, LEADS_MANAGE, POS_OPERATE, INVENTORY_MANAGE);
+    }
+
+    @Test
+    void onlyTrainersTeach() {
+        for (UserRole role : UserRole.values()) {
+            assertThat(RolePermissions.of(role).contains(CLASSES_TEACH)).as(role.name()).isEqualTo(role == UserRole.TRAINER);
+        }
     }
 
     @Test

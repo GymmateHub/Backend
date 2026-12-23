@@ -16,6 +16,9 @@ public class Trainer extends TenantEntity {
 
   private UUID userId;
 
+  // The gym they were invited to and land in at sign-in; they may teach at the others too
+  private UUID homeGymId;
+
   // Professional info
   private String[] specializations;
 

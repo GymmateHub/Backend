@@ -18,7 +18,8 @@ import static com.gymmate.shared.security.Permission.*;
  *   <li>GYM_OWNER: the organisation's administrator; everything in the organisation.</li>
  *   <li>MANAGER: runs the gyms day to day; no billing, no team management.</li>
  *   <li>STAFF: front desk; members, leads, POS, inventory, door access, bookings.</li>
- *   <li>TRAINER: classes, bookings and members' health; reads members.</li>
+ *   <li>TRAINER: the class sessions they teach and their bookings, challenges and members' health;
+ *       reads the timetable and members.</li>
  *   <li>MEMBER: their own data only.</li>
  *   <li>SUPER_ADMIN: the platform, plus every organisation permission when acting inside an
  *       organisation (see {@code TenantFilter}).</li>
@@ -27,13 +28,13 @@ import static com.gymmate.shared.security.Permission.*;
  */
 public final class RolePermissions {
 
-    private static final Set<Permission> OWNER = EnumSet.complementOf(EnumSet.of(PLATFORM_ADMIN, SELF_SERVICE));
+    private static final Set<Permission> OWNER = EnumSet.complementOf(EnumSet.of(PLATFORM_ADMIN, SELF_SERVICE, CLASSES_TEACH));
 
     private static final Set<Permission> MANAGER = EnumSet.of(
             ORG_VIEW, ORG_MANAGE, STAFF_VIEW,
             MEMBERS_VIEW, MEMBERS_MANAGE, PLANS_VIEW, PLANS_MANAGE,
             LEADS_MANAGE, POS_OPERATE, POS_MANAGE, INVENTORY_MANAGE, ACCESS_OPERATE,
-            CLASSES_VIEW, CLASSES_MANAGE, BOOKINGS_MANAGE, HEALTH_MANAGE,
+            CLASSES_VIEW, CLASSES_MANAGE, CHALLENGES_MANAGE, BOOKINGS_MANAGE, HEALTH_MANAGE,
             ANALYTICS_VIEW, REFUNDS_MANAGE, NOTIFICATIONS_VIEW, NOTIFICATIONS_MANAGE);
 
     private static final Set<Permission> STAFF = EnumSet.of(
@@ -43,14 +44,14 @@ public final class RolePermissions {
 
     private static final Set<Permission> TRAINER = EnumSet.of(
             ORG_VIEW, MEMBERS_VIEW, PLANS_VIEW,
-            CLASSES_VIEW, CLASSES_MANAGE, BOOKINGS_MANAGE, HEALTH_MANAGE, NOTIFICATIONS_VIEW);
+            CLASSES_VIEW, CLASSES_TEACH, CHALLENGES_MANAGE, HEALTH_MANAGE, NOTIFICATIONS_VIEW);
 
     private static final Set<Permission> MEMBER = EnumSet.of(PLANS_VIEW, CLASSES_VIEW, SELF_SERVICE);
 
     private static final Map<UserRole, Set<Permission>> BY_ROLE = new EnumMap<>(UserRole.class);
 
     static {
-        BY_ROLE.put(UserRole.SUPER_ADMIN, EnumSet.complementOf(EnumSet.of(SELF_SERVICE)));
+        BY_ROLE.put(UserRole.SUPER_ADMIN, EnumSet.complementOf(EnumSet.of(SELF_SERVICE, CLASSES_TEACH)));
         BY_ROLE.put(UserRole.GYM_OWNER, OWNER);
         // Legacy organisation administrators; no longer invitable, treated as owners.
         BY_ROLE.put(UserRole.ADMIN, OWNER);

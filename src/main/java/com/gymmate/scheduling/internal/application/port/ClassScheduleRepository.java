@@ -19,11 +19,24 @@ public interface ClassScheduleRepository extends DomainRepository<ClassSchedule,
 
   List<ClassSchedule> findByTrainerId(UUID trainerId);
 
+  /** The trainer's sessions at any gym that start at or after {@code from}, oldest first. */
+  List<ClassSchedule> findByTrainerIdStartingFrom(UUID trainerId, LocalDateTime from);
+
   List<ClassSchedule> findByGymIdAndDateRange(UUID gymId, LocalDateTime start, LocalDateTime end);
 
   List<ClassSchedule> findAvailableSchedules(UUID gymId, LocalDateTime start, LocalDateTime end);
 
-  boolean hasTrainerConflict(UUID trainerId, LocalDateTime startTime, LocalDateTime endTime);
+  /**
+   * The trainer's scheduled sessions, at any gym, that overlap the given time. Until the
+   * transaction ends, no other one can check or change this trainer's sessions this way.
+   */
+  List<UUID> lockTrainerAndFindOverlaps(UUID trainerId, LocalDateTime startTime, LocalDateTime endTime);
+
+  /** Gives a scheduled session without a trainer to this one; false when it already has one. */
+  boolean assignTrainerIfFree(UUID id, UUID trainerId);
+
+  /** Takes the session off this trainer; false when it isn't theirs. */
+  boolean removeTrainer(UUID id, UUID trainerId);
 
   boolean hasAreaConflict(UUID areaId, LocalDateTime startTime, LocalDateTime endTime);
 
