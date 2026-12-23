@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * The facilities owners and managers set per gym (PUT /api/gyms/{id}/facilities) and members
  * read for every location of their organisation (GET /api/gyms/active), end to end: JWT and
- * tenant filters, method security, the facilities column (V33) and the exception handler.
+ * tenant filters, method security, the facilities column (V34) and the exception handler.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
