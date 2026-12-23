@@ -1,6 +1,7 @@
 package com.gymmate.membership.api;
 
 import com.gymmate.membership.api.dto.ActiveMembership;
+import com.gymmate.membership.api.dto.PlanInfo;
 import com.gymmate.membership.api.dto.PlanMemberCount;
 
 import java.math.BigDecimal;
@@ -11,6 +12,11 @@ import java.util.UUID;
 
 /** Public facade of the membership module. */
 public interface MembershipApi {
+
+    // ---- plans ----
+
+    /** The gym's active plans, cheapest first. */
+    List<PlanInfo> listActivePlans(UUID gymId);
 
     // ---- entitlement ----
 

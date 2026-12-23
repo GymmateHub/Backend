@@ -27,6 +27,9 @@ public interface OrganisationJpaRepository extends JpaRepository<OrganisationJpa
     @Query("SELECT o FROM Organisation o WHERE o.active = true")
     List<OrganisationJpaEntity> findAllActive();
 
+    @Query("SELECT o FROM Organisation o WHERE o.directoryListed = true AND o.active = true")
+    List<OrganisationJpaEntity> findDirectoryListed();
+
     @Query("SELECT o FROM Organisation o WHERE o.subscriptionStatus = :status")
     List<OrganisationJpaEntity> findBySubscriptionStatus(@Param("status") String status);
 

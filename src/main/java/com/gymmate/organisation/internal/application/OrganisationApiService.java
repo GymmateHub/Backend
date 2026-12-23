@@ -1,5 +1,8 @@
 package com.gymmate.organisation.internal.application;
 
+import java.util.stream.Collectors;
+import java.util.Map;
+import com.gymmate.organisation.api.dto.DirectoryEntry;
 import com.gymmate.organisation.api.OrganisationApi;
 import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.dto.InitialGymCommand;
@@ -102,6 +105,31 @@ public class OrganisationApiService implements OrganisationApi {
                 .getContent().stream()
                 .map(OrganisationApiService::toSummary)
                 .toList();
+    }
+
+    // ---- public directory ----
+
+    @Override
+    public List<DirectoryEntry> listDirectory() {
+        List<Organisation> listed = organisationRepository.findDirectoryListed();
+        if (listed.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, List<DirectoryEntry.Gym>> gyms = gymRepository
+                .findActiveByOrganisationIds(listed.stream().map(Organisation::getId).toList()).stream()
+                .collect(Collectors.groupingBy(Gym::getOrganisationId,
+                        Collectors.mapping(OrganisationApiService::toDirectoryGym, Collectors.toList())));
+        return listed.stream()
+                .filter(organisation -> gyms.containsKey(organisation.getId()))
+                .map(organisation -> new DirectoryEntry(
+                        organisation.getId(), organisation.getSlug(), gyms.get(organisation.getId())))
+                .toList();
+    }
+
+    private static DirectoryEntry.Gym toDirectoryGym(Gym gym) {
+        return new DirectoryEntry.Gym(gym.getId(), gym.getName(), gym.getDescription(), gym.getAddress(),
+                gym.getCity(), gym.getState(), gym.getPostalCode(), gym.getCountry(), gym.getWebsite(),
+                gym.getLogoUrl(), gym.getCurrency(), gym.getBusinessHours(), gym.galleryUrlList(), gym.facilityList());
     }
 
     // ---- provisioning ----

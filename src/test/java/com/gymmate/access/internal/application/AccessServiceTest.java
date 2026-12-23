@@ -73,7 +73,7 @@ class AccessServiceTest {
     service = new AccessService(
         accessPointRepository, accessCredentialRepository, accessEventRepository,
         doorBenefitRepository, accessScheduleRepository, identityApi,
-        new MembershipApiService(memberMembershipRepository, mock(MemberInvoiceRepository.class)),
+        new MembershipApiService(memberMembershipRepository, mock(MemberInvoiceRepository.class), org.mockito.Mockito.mock(com.gymmate.membership.internal.application.port.MembershipPlanRepository.class)),
         List.of(new SoftwareAccessAdapter()), eventPublisher);
 
     gymId = UUID.randomUUID();

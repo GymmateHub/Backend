@@ -235,13 +235,6 @@ public class GymService {
     }
 
     /**
-     * Find gyms by city.
-     */
-    public List<Gym> findByCity(String city) {
-        return gymRepository.findByAddressCity(city);
-    }
-
-    /**
      * Find all gyms.
      */
     public List<Gym> findAll() {

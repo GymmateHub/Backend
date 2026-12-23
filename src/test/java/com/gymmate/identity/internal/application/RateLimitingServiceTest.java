@@ -55,4 +55,22 @@ class RateLimitingServiceTest {
         }
         assertThat(limiter.size()).isLessThanOrEqualTo(LocalRateLimiter.MAX_KEYS);
     }
+
+    @Test
+    @DisplayName("count every page of the public directory together, apart from searches")
+    void directoryPagesShareALimit() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        when(redis.execute(any(RedisScript.class), anyList(), any(), any(), any()))
+                .thenThrow(new RedisConnectionFailureException("down"));
+        RateLimitingService service = new RateLimitingService(redis);
+
+        for (int i = 0; i < 120; i++) {
+            assertThat(service.isAllowed("203.0.113.7", "/api/directory/gyms/gym-" + i, "203.0.113.7")).isTrue();
+        }
+        assertThat(service.isAllowed("203.0.113.7", "/api/directory/gyms/one-more", "203.0.113.7")).isFalse();
+        for (int i = 0; i < 60; i++) {
+            assertThat(service.isAllowed("203.0.113.7", "/api/directory/gyms", "203.0.113.7")).isTrue();
+        }
+        assertThat(service.isAllowed("203.0.113.7", "/api/directory/gyms", "203.0.113.7")).isFalse();
+    }
 }

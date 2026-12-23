@@ -75,6 +75,10 @@ public class Organisation extends BaseAuditEntity {
     @Builder.Default
     private String settings = "{}";
 
+    /** Whether the gyms appear in the member app's public directory. Off unless the owner opts in. */
+    @Builder.Default
+    private boolean directoryListed = false;
+
     // Business methods
     public void assignOwner(UUID userId) {
         this.ownerUserId = userId;

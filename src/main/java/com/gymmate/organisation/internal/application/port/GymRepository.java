@@ -4,6 +4,7 @@ import com.gymmate.shared.application.port.DomainRepository;
 import com.gymmate.organisation.internal.domain.Gym;
 import com.gymmate.shared.constants.GymStatus;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,13 +42,12 @@ public interface GymRepository extends DomainRepository<Gym, UUID> {
 
     List<Gym> findByStatus(GymStatus status);
 
-    List<Gym> findByAddressCity(String city);
+    /** Active gyms of these organisations, oldest first. */
+    List<Gym> findActiveByOrganisationIds(Collection<UUID> organisationIds);
 
     long countByOrganisationIdAndStatus(UUID organisationId, GymStatus status);
 
     Integer sumMaxMembersByOrganisationId(UUID organisationId);
 
     boolean existsBySlug(String slug);
-
-    List<Gym> findByCity(String city);
 }

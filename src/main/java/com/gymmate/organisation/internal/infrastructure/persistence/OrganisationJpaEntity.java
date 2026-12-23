@@ -87,4 +87,7 @@ public class OrganisationJpaEntity extends BaseAuditJpaEntity {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private String settings = "{}";
+
+    @Column(name = "directory_listed", nullable = false)
+    private boolean directoryListed = false;
 }

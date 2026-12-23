@@ -44,7 +44,7 @@ class ClassBookingServiceTest {
     membershipRepository = mock(MemberMembershipRepository.class);
     organisationApi = mock(OrganisationApi.class);
     bookingService = new ClassBookingService(bookingRepository, scheduleRepository, classRepository,
-        new MembershipApiService(membershipRepository, mock(MemberInvoiceRepository.class)), organisationApi);
+        new MembershipApiService(membershipRepository, mock(MemberInvoiceRepository.class), org.mockito.Mockito.mock(com.gymmate.membership.internal.application.port.MembershipPlanRepository.class)), organisationApi);
   }
 
   @Test

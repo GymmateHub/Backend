@@ -1,5 +1,6 @@
 package com.gymmate.organisation.api;
 
+import com.gymmate.organisation.api.dto.DirectoryEntry;
 import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.organisation.api.dto.InitialGymCommand;
 import com.gymmate.organisation.api.dto.OrganisationBillingInfo;
@@ -43,6 +44,11 @@ public interface OrganisationApi {
 
     /** The most recently created organisations, newest first. */
     List<OrganisationInfo> listRecentOrganisations(int limit);
+
+    // ---- public directory ----
+
+    /** Active organisations listed in the public directory that have at least one active gym. */
+    List<DirectoryEntry> listDirectory();
 
     // ---- provisioning (onboarding) ----
 

@@ -5,6 +5,7 @@ import com.gymmate.identity.internal.infrastructure.security.JwtAuthenticationFi
 import com.gymmate.shared.multitenancy.TenantFilter;
 import com.gymmate.shared.infrastructure.web.SecurityHeadersFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -79,12 +80,14 @@ public class SecurityConfig {
                                     "/api/auth/password-reset/**",
                                     "/api/auth/refresh",
                                     "/api/auth/email-status/**",
-                                    "/api/gyms/city/**",
                                     "/api/users/register/gym-owner",
                                     "/api/webhooks/**",
                                     "/actuator/health",
                                     "/actuator/health/**",
                                     "/actuator/info")
+                            .permitAll()
+                            // The public directory: these two reads, and nothing else under the path.
+                            .requestMatchers(HttpMethod.GET, "/api/directory/gyms", "/api/directory/gyms/{code}")
                             .permitAll();
                     if (exposeDocsPublicly) {
                         auth.requestMatchers("/v3/api-docs/**", "/scalar.html").permitAll();

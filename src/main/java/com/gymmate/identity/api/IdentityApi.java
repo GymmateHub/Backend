@@ -1,5 +1,7 @@
 package com.gymmate.identity.api;
 
+import java.util.List;
+import com.gymmate.identity.api.dto.TeamTrainer;
 import com.gymmate.identity.api.dto.AccessTokenClaims;
 import com.gymmate.identity.api.dto.MemberProfile;
 import com.gymmate.identity.api.dto.NewUserRegistration;
@@ -91,4 +93,9 @@ public interface IdentityApi {
 
     /** Reads the tenant claims of an access token (the token must already have been authenticated). */
     AccessTokenClaims parseAccessToken(String token);
+
+    // ---- public directory ----
+
+    /** The organisation's active trainers, by name. */
+    List<TeamTrainer> listTeam(UUID organisationId);
 }

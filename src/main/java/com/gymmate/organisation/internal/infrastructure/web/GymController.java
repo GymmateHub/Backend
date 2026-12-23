@@ -165,18 +165,6 @@ public class GymController {
     }
 
     /**
-     * Get gyms by city.
-     */
-    @GetMapping("/city/{city}")
-    public ResponseEntity<ApiResponse<List<GymResponse>>> getGymsByCity(@PathVariable String city) {
-        List<Gym> gyms = gymService.findByCity(city);
-        List<GymResponse> responses = gyms.stream()
-                .map(GymResponse::fromEntity)
-                .toList();
-        return ResponseEntity.ok(ApiResponse.success(responses));
-    }
-
-    /**
      * Get all gyms (SUPER_ADMIN only).
      * Regular owners should use /my-gyms endpoint.
      */

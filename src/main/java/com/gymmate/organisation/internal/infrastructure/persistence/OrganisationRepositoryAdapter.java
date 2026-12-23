@@ -50,6 +50,11 @@ public class OrganisationRepositoryAdapter extends JpaDomainRepositoryAdapter<Or
     }
 
     @Override
+    public List<Organisation> findDirectoryListed() {
+        return this.<List<Organisation>>fromJpa(jpaRepository.findDirectoryListed());
+    }
+
+    @Override
     public List<Organisation> findBySubscriptionStatus(String status) {
         return this.<List<Organisation>>fromJpa(jpaRepository.findBySubscriptionStatus(status));
     }

@@ -30,6 +30,8 @@ public record OrganisationResponse(
         // Status
         boolean onboardingCompleted,
         boolean active,
+        /** Whether the gyms appear in the member app's public directory. */
+        boolean directoryListed,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
@@ -53,6 +55,7 @@ public record OrganisationResponse(
                 org.getBillingEmail(),
                 org.isOnboardingCompleted(),
                 org.isActive(),
+                org.isDirectoryListed(),
                 org.getCreatedAt(),
                 org.getUpdatedAt());
     }

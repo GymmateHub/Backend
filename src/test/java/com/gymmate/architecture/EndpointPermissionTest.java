@@ -35,7 +35,7 @@ class EndpointPermissionTest {
             "POST /api/webhooks/stripe/platform", "POST /api/webhooks/stripe/connect",
             "POST /api/webhooks/ses/events", "POST /api/webhooks/ses/unsubscribe", "GET /api/webhooks/ses/unsubscribe",
             "GET /api/subscriptions/tiers", "GET /api/subscriptions/tiers/featured",
-            "GET /api/gyms/city/{city}");
+            "GET /api/directory/gyms", "GET /api/directory/gyms/{code}");
 
     @Test
     void everyEndpointDeclaresAPermissionOrIsPublic() throws Exception {

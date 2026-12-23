@@ -5,6 +5,7 @@ import com.gymmate.organisation.internal.application.port.OrganisationRepository
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
 import com.gymmate.identity.api.IdentityApi;
+import com.gymmate.organisation.api.event.DirectoryListingChangedEvent;
 import com.gymmate.organisation.api.event.OrganisationCreatedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
@@ -224,6 +225,16 @@ public class OrganisationService {
 
         log.info("Updated organisation details for: {}", organisationId);
         return organisationRepository.save(organisation);
+    }
+
+    /** Puts the organisation's gyms in the public directory, or takes them out. */
+    @Transactional
+    public Organisation setDirectoryListed(UUID organisationId, boolean listed) {
+        Organisation organisation = getById(organisationId);
+        organisation.setDirectoryListed(listed);
+        Organisation saved = organisationRepository.save(organisation);
+        eventPublisher.publishEvent(new DirectoryListingChangedEvent(organisationId, listed));
+        return saved;
     }
 
     /**

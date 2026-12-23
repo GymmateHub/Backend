@@ -1,5 +1,7 @@
 package com.gymmate.identity.internal.application;
 
+import java.util.List;
+import com.gymmate.identity.api.dto.TeamTrainer;
 import com.gymmate.identity.internal.application.mapper.UserResponses;
 import com.gymmate.identity.api.IdentityApi;
 import com.gymmate.identity.api.dto.AccessTokenClaims;
@@ -41,6 +43,15 @@ public class IdentityApiService implements IdentityApi {
     private final AuthenticationService authenticationService;
     private final EmailApi emailApi;
     private final PasswordService passwordService;
+    private final TrainerService trainerService;
+
+    @Override
+    public List<TeamTrainer> listTeam(UUID organisationId) {
+        return trainerService.findTeam(organisationId).stream()
+                .map(t -> new TeamTrainer(t.firstName(), t.lastName(), t.profilePhotoUrl(), t.bio(),
+                        t.specializations(), t.certifications()))
+                .toList();
+    }
 
     // ---- users ----
 
