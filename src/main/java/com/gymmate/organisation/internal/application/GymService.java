@@ -336,6 +336,17 @@ public class GymService {
     }
 
     /**
+     * Replace the facilities the gym lists for members. Same visibility rule as
+     * {@link #updateGallery}.
+     */
+    @Transactional
+    public Gym updateFacilities(UUID id, List<String> facilities) {
+        Gym gym = getGymById(id);
+        gym.replaceFacilities(facilities);
+        return gymRepository.save(gym);
+    }
+
+    /**
      * Update gym website.
      */
     @Transactional

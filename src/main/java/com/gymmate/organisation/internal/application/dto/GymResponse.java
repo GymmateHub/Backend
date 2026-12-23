@@ -12,6 +12,8 @@ import java.util.UUID;
  *
  * @param galleryUrls photo gallery image URLs in display order; {@code []} when the gym has
  *                    none, never null
+ * @param facilities  facility keys ({@link com.gymmate.organisation.internal.domain.GymFacility})
+ *                    in catalog order; {@code []} when the gym lists none, never null
  */
 public record GymResponse(
         UUID id,
@@ -30,7 +32,8 @@ public record GymResponse(
         String currency,
         String timezone,
         String businessHours,
-        List<String> galleryUrls) {
+        List<String> galleryUrls,
+        List<String> facilities) {
 
     public static GymResponse fromEntity(Gym gym) {
         AddressResponse addressResponse = null;
@@ -60,7 +63,8 @@ public record GymResponse(
                 gym.getCurrency(),
                 gym.getTimezone(),
                 gym.getBusinessHours(),
-                gym.galleryUrlList());
+                gym.galleryUrlList(),
+                gym.facilityList());
     }
 
     public record AddressResponse(

@@ -3,6 +3,7 @@ package com.gymmate.organisation.internal.infrastructure.web;
 import com.gymmate.organisation.internal.application.dto.AddressUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.BusinessSettingsUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.GymAnalyticsResponse;
+import com.gymmate.organisation.internal.application.dto.GymFacilitiesUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.GymGalleryUpdateRequest;
 import com.gymmate.organisation.internal.application.dto.GymRegistrationRequest;
 import com.gymmate.organisation.internal.application.dto.GymResponse;
@@ -142,7 +143,7 @@ public class GymController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get my organisation's active gyms",
             description = "Active gyms of the caller's organisation (every signed-in role, members included), "
-                    + "with address, contact details, business hours and galleryUrls.")
+                    + "with address, contact details, business hours, galleryUrls and facilities.")
     public ResponseEntity<ApiResponse<List<GymResponse>>> getActiveGyms(
             @AuthenticationPrincipal TenantAwareUserDetails caller) {
         UUID organisationId = TenantContext.getCurrentTenantId();
@@ -265,6 +266,27 @@ public class GymController {
             @Valid @RequestBody GymGalleryUpdateRequest request) {
         Gym gym = gymService.updateGallery(id, request.galleryUrls());
         return ResponseEntity.ok(ApiResponse.success(GymResponse.fromEntity(gym), "Gallery updated successfully"));
+    }
+
+    /**
+     * Replace the facilities the gym lists for members (the whole list; [] clears it).
+     */
+    @PutMapping("/{id}/facilities")
+    @PreAuthorize("hasAuthority('org:manage')")
+    @Operation(summary = "Replace a gym's facilities",
+            description = "Replaces the gym's facilities with keys from the catalog: gym_floor, cardio, "
+                    + "functional_training, circuit_training, indoor_cycling, rowing, trx_room, kinesis_room, "
+                    + "group_exercise_hall, indoor_running_track, personal_training, body_composition_analysis, "
+                    + "swimming_pool, basketball, football, volleyball, squash, table_tennis, billiards, sauna, "
+                    + "steam_bath, hot_jacuzzi, cold_jacuzzi, changing_rooms, showers, lockers, towels, "
+                    + "swimsuit_dryer, wifi, library, cafe, parking, prayer_room, childcare, women_only_area, "
+                    + "step_free_access. [] clears them. Keys are trimmed and matched ignoring case; duplicates are "
+                    + "dropped and the list is stored in catalog order. Members read it from GymResponse.facilities.")
+    public ResponseEntity<ApiResponse<GymResponse>> updateFacilities(
+            @PathVariable UUID id,
+            @Valid @RequestBody GymFacilitiesUpdateRequest request) {
+        Gym gym = gymService.updateFacilities(id, request.facilities());
+        return ResponseEntity.ok(ApiResponse.success(GymResponse.fromEntity(gym), "Facilities updated successfully"));
     }
 
     /**
