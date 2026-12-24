@@ -25,6 +25,7 @@ public interface ClassScheduleMapper {
     @Mapping(target = "priceOverride", source = "priceOverride"),
     @Mapping(target = "status", expression = "java(entity.getStatus()==null?null:entity.getStatus().name())"),
     @Mapping(target = "cancellationReason", source = "cancellationReason"),
+    @Mapping(target = "checkInOpensAt", expression = "java(entity.checkInOpensAt())"),
     @Mapping(target = "instructorNotes", source = "instructorNotes"),
     @Mapping(target = "adminNotes", source = "adminNotes")
   })

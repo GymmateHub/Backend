@@ -24,6 +24,7 @@ import org.testcontainers.containers.GenericContainer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -165,6 +166,22 @@ class MemberClassBookingIntegrationTest extends PostgresIntegrationTest {
                 scheduleId);
         book(user, memberId).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("This class has already started"));
+    }
+
+    @Test
+    void theDeskCanBookSomeoneIntoAClassThatHasStarted_untilItEnds() throws Exception {
+        jdbc.update("UPDATE gyms SET timezone = 'Africa/Lagos' WHERE id = ?", gymId);
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Africa/Lagos"));
+        String move = "UPDATE class_schedules SET start_time = ?, end_time = ? WHERE id = ?";
+        User desk = seedUser("STAFF");
+
+        jdbc.update(move, now.minusHours(2), now.minusHours(1), scheduleId);
+        book(desk, memberId).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("This class is over"));
+
+        jdbc.update(move, now.minusMinutes(10), now.plusMinutes(35), scheduleId);
+        book(user, memberId).andExpect(status().isBadRequest());
+        book(desk, memberId).andExpect(status().isCreated());
     }
 
     @Test

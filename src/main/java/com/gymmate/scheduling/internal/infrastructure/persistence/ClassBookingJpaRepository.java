@@ -2,6 +2,7 @@ package com.gymmate.scheduling.internal.infrastructure.persistence;
 
 import com.gymmate.shared.constants.BookingStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -37,6 +38,26 @@ public interface ClassBookingJpaRepository extends JpaRepository<ClassBookingJpa
 
     @Query(nativeQuery = true, value = "SELECT COUNT(*) > 0 FROM class_bookings WHERE class_schedule_id = :scheduleId AND member_id = :memberId AND status <> 'CANCELLED'")
     boolean existsUncancelledByClassScheduleIdAndMemberId(@Param("scheduleId") UUID scheduleId, @Param("memberId") UUID memberId);
+
+    // Native: a booking stores the gym of whoever made it, which may not be the one in the member's token.
+    @Query(nativeQuery = true, value = """
+            SELECT * FROM class_bookings
+             WHERE class_schedule_id = :scheduleId AND member_id = :memberId AND status <> 'CANCELLED'
+             ORDER BY booking_date DESC, id DESC LIMIT 1
+            """)
+    Optional<ClassBookingJpaEntity> findUncancelledByClassScheduleIdAndMemberId(@Param("scheduleId") UUID scheduleId, @Param("memberId") UUID memberId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            UPDATE class_bookings
+               SET status = CASE WHEN checked_in_at IS NULL THEN 'NO_SHOW' ELSE 'COMPLETED' END,
+                   version = version + 1, updated_at = CURRENT_TIMESTAMP
+             WHERE class_schedule_id = :scheduleId AND status = 'CONFIRMED'
+               AND EXISTS (SELECT 1 FROM class_bookings came
+                            WHERE came.class_schedule_id = :scheduleId AND came.checked_in_at IS NOT NULL
+                              AND came.status IN ('CONFIRMED', 'COMPLETED'))
+            """)
+    int settleAttendance(@Param("scheduleId") UUID scheduleId);
 
     // ===== Analytics Queries =====
     @Query("SELECT COUNT(cb) FROM ClassBooking cb WHERE cb.gymId = :gymId AND cb.bookingDate BETWEEN :startDate AND :endDate")

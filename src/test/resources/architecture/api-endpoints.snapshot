@@ -56,6 +56,7 @@ GET /api/class-categories/{id}
 GET /api/class-schedules/gym/{gymId}
 GET /api/class-schedules/mine
 GET /api/class-schedules/{id}
+GET /api/class-schedules/{id}/check-in-codes
 GET /api/classes
 GET /api/classes/gym/{gymId}
 GET /api/classes/{id}
@@ -271,6 +272,7 @@ POST /api/auth/register/resend-otp
 POST /api/auth/register/verify-otp
 POST /api/auth/switch-gym/{gymId}
 POST /api/bookings
+POST /api/bookings/check-in
 POST /api/challenges/gym/{gymId}
 POST /api/challenges/{id}/join
 POST /api/class-categories
@@ -358,6 +360,7 @@ PUT /api/admin/organisations/{organisationId}/plan
 PUT /api/bookings/{id}/cancel
 PUT /api/bookings/{id}/check-in
 PUT /api/bookings/{id}/check-out
+PUT /api/bookings/{id}/no-show
 PUT /api/challenges/{id}
 PUT /api/class-categories/{id}
 PUT /api/class-schedules/{id}

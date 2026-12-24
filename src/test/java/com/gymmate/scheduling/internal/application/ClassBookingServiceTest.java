@@ -71,7 +71,7 @@ class ClassBookingServiceTest {
 
     when(bookingRepository.save(any(ClassBooking.class))).thenAnswer(inv -> inv.getArgument(0));
 
-    ClassBooking booking = bookingService.createBooking(gymId, memberId, scheduleId, "notes");
+    ClassBooking booking = bookingService.createBooking(gymId, memberId, scheduleId, "notes", false);
 
     assertEquals(BookingStatus.CONFIRMED, booking.getStatus());
     assertEquals(1, booking.getCreditsUsed());
@@ -99,7 +99,7 @@ class ClassBookingServiceTest {
     when(scheduleRepository.incrementBookedCountIfCapacityAvailable(scheduleId, 1)).thenReturn(0);
 
     DomainException refused = assertThrows(DomainException.class,
-        () -> bookingService.createBooking(gymId, memberId, scheduleId, null));
+        () -> bookingService.createBooking(gymId, memberId, scheduleId, null, false));
 
     assertEquals("CLASS_FULL", refused.getErrorCode());
     verify(bookingRepository, never()).save(any(ClassBooking.class));
@@ -131,7 +131,7 @@ class ClassBookingServiceTest {
 
     UUID coming = session(LocalDateTime.now(lagos).plusMinutes(5));
     assertEquals(BookingStatus.CONFIRMED,
-        bookingService.createBooking(gymId, UUID.randomUUID(), coming, null).getStatus());
+        bookingService.createBooking(gymId, UUID.randomUUID(), coming, null, false).getStatus());
   }
 
   @Test
@@ -142,7 +142,7 @@ class ClassBookingServiceTest {
       UUID gymId = UUID.randomUUID();
       gymIn(gymId, zone);
       assertEquals(BookingStatus.CONFIRMED, bookingService
-          .createBooking(gymId, UUID.randomUUID(), session(laterTodayInNewYork), null).getStatus());
+          .createBooking(gymId, UUID.randomUUID(), session(laterTodayInNewYork), null, false).getStatus());
       assertEquals("SCHEDULE_STARTED", refusal(gymId, session(LocalDateTime.now(ZoneOffset.UTC).minusDays(1))));
     }
   }
@@ -166,13 +166,14 @@ class ClassBookingServiceTest {
 
   private String refusal(UUID gymId, UUID scheduleId) {
     return assertThrows(DomainException.class,
-        () -> bookingService.createBooking(gymId, UUID.randomUUID(), scheduleId, null)).getErrorCode();
+        () -> bookingService.createBooking(gymId, UUID.randomUUID(), scheduleId, null, false)).getErrorCode();
   }
 
   @Test
   void checkIn_onlyConfirmed() {
     UUID bookingId = UUID.randomUUID();
-    ClassBooking booking = ClassBooking.builder().status(BookingStatus.CONFIRMED).build();
+    ClassBooking booking = ClassBooking.builder().status(BookingStatus.CONFIRMED)
+        .classScheduleId(session(LocalDateTime.now().plusMinutes(10))).build();
     booking.setId(bookingId);
     when(bookingRepository.findById(bookingId)).thenReturn(Optional.of(booking));
     when(bookingRepository.save(any(ClassBooking.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -185,7 +186,8 @@ class ClassBookingServiceTest {
   @Test
   void checkOut_requiresCheckedIn() {
     UUID bookingId = UUID.randomUUID();
-    ClassBooking booking = ClassBooking.builder().status(BookingStatus.CONFIRMED).build();
+    ClassBooking booking = ClassBooking.builder().status(BookingStatus.CONFIRMED)
+        .classScheduleId(session(LocalDateTime.now().plusMinutes(10))).build();
     booking.setId(bookingId);
     when(bookingRepository.findById(bookingId)).thenReturn(Optional.of(booking));
 

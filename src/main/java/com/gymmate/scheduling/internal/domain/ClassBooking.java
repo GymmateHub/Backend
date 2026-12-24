@@ -51,13 +51,20 @@ public class ClassBooking extends GymScopedEntity {
   // Notes
   private String memberNotes;
 
-  public void checkIn() {
-    this.checkedInAt = LocalDateTime.now();
+  /** @param at the gym's wall-clock time, like the session's */
+  public void checkIn(LocalDateTime at) {
+    this.checkedInAt = at;
     this.status = BookingStatus.CONFIRMED;
   }
 
-  public void checkOut() {
-    this.checkedOutAt = LocalDateTime.now();
+  /** @param at the gym's wall-clock time, like the session's */
+  public void checkOut(LocalDateTime at) {
+    this.checkedOutAt = at;
+    this.status = BookingStatus.COMPLETED;
+  }
+
+  /** They were there, and the session is over. */
+  public void complete() {
     this.status = BookingStatus.COMPLETED;
   }
 
@@ -67,7 +74,10 @@ public class ClassBooking extends GymScopedEntity {
     this.cancellationReason = reason;
   }
 
+  /** They didn't come; a check-in made by mistake goes with it. */
   public void markNoShow() {
+    this.checkedInAt = null;
+    this.checkedOutAt = null;
     this.status = BookingStatus.NO_SHOW;
   }
 
@@ -77,5 +87,9 @@ public class ClassBooking extends GymScopedEntity {
 
   public boolean isCheckedIn() {
     return checkedInAt != null;
+  }
+
+  public boolean hasAttended() {
+    return isCheckedIn() && status != BookingStatus.CANCELLED && status != BookingStatus.NO_SHOW;
   }
 }

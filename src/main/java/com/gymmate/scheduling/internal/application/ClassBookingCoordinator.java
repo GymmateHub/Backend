@@ -37,8 +37,8 @@ public class ClassBookingCoordinator {
   private final ClassBookingService classBookingService;
   private final RedissonClient redissonClient;
 
-  public ClassBooking createBooking(UUID gymId, UUID memberId, UUID scheduleId, String memberNotes) {
-    return withScheduleLock(scheduleId, () -> classBookingService.createBooking(gymId, memberId, scheduleId, memberNotes));
+  public ClassBooking createBooking(UUID gymId, UUID memberId, UUID scheduleId, String memberNotes, boolean byStaff) {
+    return withScheduleLock(scheduleId, () -> classBookingService.createBooking(gymId, memberId, scheduleId, memberNotes, byStaff));
   }
 
   public ClassBooking cancelBooking(UUID bookingId, String reason) {

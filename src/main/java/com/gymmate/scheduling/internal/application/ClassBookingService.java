@@ -8,6 +8,7 @@ import com.gymmate.scheduling.internal.application.port.ClassScheduleRepository;
 import com.gymmate.scheduling.internal.application.port.GymClassRepository;
 import com.gymmate.membership.api.MembershipApi;
 import com.gymmate.organisation.api.OrganisationApi;
+import com.gymmate.organisation.api.dto.GymSummary;
 import com.gymmate.shared.constants.BookingStatus;
 import com.gymmate.shared.exception.DomainException;
 import com.gymmate.shared.exception.ResourceNotFoundException;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -33,9 +35,10 @@ public class ClassBookingService {
   private final OrganisationApi organisationApi;
 
   /**
-   * Books a place. A full session takes no more bookings, and booking closes when it starts.
+   * Books a place. A full session takes no more bookings. Members can book until it starts;
+   * staff until it ends, for someone who turns up without a booking.
    */
-  public ClassBooking createBooking(UUID gymId, UUID memberId, UUID scheduleId, String memberNotes) {
+  public ClassBooking createBooking(UUID gymId, UUID memberId, UUID scheduleId, String memberNotes, boolean byStaff) {
     // validate schedule
     ClassSchedule schedule = scheduleRepository.findById(scheduleId)
       .orElseThrow(() -> new ResourceNotFoundException("ClassSchedule", scheduleId.toString()));
@@ -43,7 +46,11 @@ public class ClassBookingService {
     if (!schedule.isScheduled()) {
       throw new DomainException("SCHEDULE_NOT_AVAILABLE", "Class schedule is not open for booking");
     }
-    if (!schedule.getStartTime().isAfter(GymTime.earliestNow(organisationApi.findGym(gymId)))) {
+    LocalDateTime now = GymTime.earliestNow(organisationApi.findGym(gymId));
+    if (byStaff && !schedule.getEndTime().isAfter(now)) {
+      throw new DomainException("SCHEDULE_ENDED", "This class is over");
+    }
+    if (!byStaff && !schedule.getStartTime().isAfter(now)) {
       throw new DomainException("SCHEDULE_STARTED", "This class has already started");
     }
 
@@ -135,12 +142,40 @@ public class ClassBookingService {
     return capacity == null ? Integer.MAX_VALUE : capacity;
   }
 
+  /**
+   * Staff check a member in, also one marked as not having come. Checking in again changes nothing.
+   */
   public ClassBooking checkIn(UUID bookingId) {
     ClassBooking booking = getBooking(bookingId);
-    if (!booking.isConfirmed()) {
+    if (!booking.isConfirmed() && booking.getStatus() != BookingStatus.NO_SHOW) {
       throw new DomainException("NOT_CONFIRMED", "Only confirmed bookings can be checked in");
     }
-    booking.checkIn();
+    if (booking.hasAttended()) {
+      return booking;
+    }
+    ClassSchedule session = requireSession(booking);
+    Optional<GymSummary> gym = organisationApi.findGym(session.getGymId());
+    booking.checkIn(GymTime.now(gym));
+    if (!session.getEndTime().isAfter(GymTime.earliestNow(gym))) {
+      booking.complete();
+    }
+    return bookingRepository.save(booking);
+  }
+
+  /** Staff note that a member didn't come, or that checking them in was a mistake. */
+  public ClassBooking markNoShow(UUID bookingId) {
+    ClassBooking booking = getBooking(bookingId);
+    if (booking.getStatus() == BookingStatus.NO_SHOW) {
+      return booking;
+    }
+    if (!booking.isConfirmed() && booking.getStatus() != BookingStatus.COMPLETED) {
+      throw new DomainException("NOT_CONFIRMED", "Only confirmed bookings can be marked as not attended");
+    }
+    ClassSchedule session = requireSession(booking);
+    if (session.getStartTime().isAfter(GymTime.latestNow(organisationApi.findGym(session.getGymId())))) {
+      throw new DomainException("SCHEDULE_NOT_STARTED", "This class hasn't started yet");
+    }
+    booking.markNoShow();
     return bookingRepository.save(booking);
   }
 
@@ -149,7 +184,12 @@ public class ClassBookingService {
     if (!booking.isCheckedIn()) {
       throw new DomainException("NOT_CHECKED_IN", "Member has not checked in");
     }
-    booking.checkOut();
+    booking.checkOut(GymTime.now(organisationApi.findGym(requireSession(booking).getGymId())));
     return bookingRepository.save(booking);
+  }
+
+  private ClassSchedule requireSession(ClassBooking booking) {
+    return scheduleRepository.findById(booking.getClassScheduleId())
+        .orElseThrow(() -> new ResourceNotFoundException("ClassSchedule", booking.getClassScheduleId().toString()));
   }
 }

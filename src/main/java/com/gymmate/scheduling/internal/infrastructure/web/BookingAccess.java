@@ -90,6 +90,13 @@ public class BookingAccess {
                 .orElse(true);
     }
 
+    /** The caller runs classes for the gym, rather than booking for themselves. */
+    public boolean callerIsStaff() {
+        return caller()
+                .filter(user -> has(user, Permission.BOOKINGS_MANAGE) || has(user, Permission.CLASSES_TEACH))
+                .isPresent();
+    }
+
     /** The caller's own member profile; empty for staff, who have no {@code self:service}. */
     public Optional<UUID> callerMemberId() {
         return caller()
