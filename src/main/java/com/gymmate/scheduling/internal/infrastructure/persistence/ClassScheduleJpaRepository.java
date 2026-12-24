@@ -81,6 +81,15 @@ public interface ClassScheduleJpaRepository extends JpaRepository<ClassScheduleJ
     @Query(nativeQuery = true, value = "UPDATE class_schedules SET booked_count = GREATEST(booked_count - 1, 0) WHERE id = :id")
     int decrementBookedCount(@Param("id") UUID id);
 
+    @Query(nativeQuery = true, value = """
+            SELECT s.* FROM class_schedules s
+             WHERE s.end_time BETWEEN :from AND :to AND s.status <> 'CANCELLED'
+               AND EXISTS (SELECT 1 FROM class_bookings b WHERE b.class_schedule_id = s.id AND b.status = 'CONFIRMED')
+               AND EXISTS (SELECT 1 FROM class_bookings b WHERE b.class_schedule_id = s.id
+                              AND b.checked_in_at IS NOT NULL AND b.status IN ('CONFIRMED', 'COMPLETED'))
+            """)
+    List<ClassScheduleJpaEntity> findWithOpenAttendanceEndingBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     // Native, so sessions at every gym of the organisation are found.
     @Query(nativeQuery = true, value = "SELECT * FROM class_schedules WHERE id IN (:ids)")
     List<ClassScheduleJpaEntity> findByIds(@Param("ids") Collection<UUID> ids);

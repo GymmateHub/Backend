@@ -61,6 +61,16 @@ public class ClassBookingRepositoryAdapter extends JpaDomainRepositoryAdapter<Cl
     }
 
     @Override
+    public Optional<ClassBooking> findUncancelledByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId) {
+        return this.<Optional<ClassBooking>>fromJpa(jpaRepository.findUncancelledByClassScheduleIdAndMemberId(classScheduleId, memberId));
+    }
+
+    @Override
+    public int settleAttendance(UUID classScheduleId) {
+        return jpaRepository.settleAttendance(classScheduleId);
+    }
+
+    @Override
     public long countByClassScheduleId(UUID classScheduleId) {
         return jpaRepository.countByClassScheduleId(classScheduleId);
     }

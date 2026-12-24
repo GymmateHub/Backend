@@ -37,6 +37,9 @@ management:
       enabled: false
 
 app:
+  # Tests settle attendance themselves.
+  classes:
+    attendance-cron: "-"
   frontend-url: http://localhost:5173
   admin:
     email: admin@gymmate.test

@@ -31,6 +31,11 @@ final class GymTime {
     return LocalDateTime.now(zone(gym).orElse(LATEST_ZONE));
   }
 
+  /** The time to write down for something that happens now; the server's when the gym's isn't known. */
+  static LocalDateTime now(Optional<GymSummary> gym) {
+    return zone(gym).map(LocalDateTime::now).orElseGet(LocalDateTime::now);
+  }
+
   private static Optional<ZoneId> zone(Optional<GymSummary> gym) {
     return gym.map(GymSummary::timezone)
         .filter(zone -> !zone.isBlank() && !"UTC".equalsIgnoreCase(zone))

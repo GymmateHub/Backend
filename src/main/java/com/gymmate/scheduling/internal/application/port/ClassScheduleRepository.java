@@ -48,6 +48,12 @@ public interface ClassScheduleRepository extends DomainRepository<ClassSchedule,
 
   long countByGymIdAndStartTimeBetween(UUID gymId, LocalDateTime startTime, LocalDateTime endTime);
 
+  /**
+   * Sessions at any gym that ended in this time, weren't cancelled, had someone checked in, and
+   * still have bookings nobody settled.
+   */
+  List<ClassSchedule> findWithOpenAttendanceEndingBetween(LocalDateTime from, LocalDateTime to);
+
   int incrementBookedCountIfCapacityAvailable(UUID id, int capacity);
 
   int decrementBookedCount(UUID id);

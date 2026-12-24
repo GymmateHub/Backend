@@ -5,6 +5,7 @@ import com.gymmate.shared.domain.GymScopedEntity;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -18,6 +19,9 @@ import java.util.UUID;
 @EqualsAndHashCode(callSuper = true)
 @Builder
 public class ClassSchedule extends GymScopedEntity {
+
+  /** How long before it starts members can check in. */
+  public static final Duration CHECK_IN_OPENS_BEFORE = Duration.ofMinutes(30);
 
   // Note: gymId is inherited from GymScopedJpaEntity
   // Note: organisationId is inherited from TenantEntity (via GymScopedJpaEntity)
@@ -66,6 +70,10 @@ public class ClassSchedule extends GymScopedEntity {
 
   public void start() {
     this.status = ClassScheduleStatus.IN_PROGRESS;
+  }
+
+  public LocalDateTime checkInOpensAt() {
+    return startTime == null ? null : startTime.minus(CHECK_IN_OPENS_BEFORE);
   }
 
   public boolean isScheduled() {

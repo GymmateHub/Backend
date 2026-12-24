@@ -1,8 +1,10 @@
 package com.gymmate.scheduling.internal.infrastructure.web;
 
 import com.gymmate.scheduling.internal.application.mapper.ClassScheduleMapper;
+import com.gymmate.scheduling.internal.application.dto.CheckInCodesResponse;
 import com.gymmate.scheduling.internal.application.dto.CreateScheduleRequest;
 import com.gymmate.scheduling.internal.application.dto.ScheduleResponse;
+import com.gymmate.scheduling.internal.application.ClassAttendanceService;
 import com.gymmate.scheduling.internal.application.ClassScheduleService;
 import com.gymmate.scheduling.internal.domain.ClassSchedule;
 import com.gymmate.shared.dto.ApiResponse;
@@ -12,6 +14,7 @@ import com.gymmate.shared.security.Permission;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,6 +34,7 @@ import java.util.stream.Collectors;
 @Tag(name = "Schedule", description = "Schedule management operations")
 public class ClassScheduleController {
   private final ClassScheduleService scheduleService;
+  private final ClassAttendanceService attendanceService;
   private final ClassScheduleMapper mapper;
 
   @PostMapping
@@ -73,6 +77,15 @@ public class ClassScheduleController {
     List<ScheduleResponse> res = scheduleService.listTaughtBy(CurrentUser.requireUserId(), since).stream()
         .map(mapper::toResponse).toList();
     return ResponseEntity.ok(ApiResponse.success(res));
+  }
+
+  @GetMapping("/{id}/check-in-codes")
+
+  @PreAuthorize("hasAuthority('bookings:manage') or @bookingAccess.teachesSession(#id)")
+  @Operation(summary = "Codes for the check-in screen", description = "The codes members scan, for the next 15 minutes. "
+      + "Available from 30 minutes before the session starts until it ends")
+  public ResponseEntity<ApiResponse<CheckInCodesResponse>> checkInCodes(@PathVariable UUID id) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(attendanceService.codes(id)));
   }
 
   @PostMapping("/{id}/claim")

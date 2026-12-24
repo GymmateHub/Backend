@@ -25,6 +25,17 @@ public interface ClassBookingRepository extends DomainRepository<ClassBooking, U
 
   Optional<ClassBooking> findByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId);
 
+  /** The member's live booking of the session, whichever gym the caller is signed in to. */
+  Optional<ClassBooking> findUncancelledByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId);
+
+  /**
+   * Settles a session's confirmed bookings: checked in is attended, not checked in is a no-show.
+   * Does nothing when nobody was checked in.
+   *
+   * @return how many bookings changed
+   */
+  int settleAttendance(UUID classScheduleId);
+
   long countByClassScheduleId(UUID classScheduleId);
 
   boolean existsUncancelledByClassScheduleIdAndMemberId(UUID classScheduleId, UUID memberId);

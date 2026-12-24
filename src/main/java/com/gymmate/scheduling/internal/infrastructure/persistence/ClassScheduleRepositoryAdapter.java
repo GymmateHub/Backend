@@ -92,6 +92,11 @@ public class ClassScheduleRepositoryAdapter extends JpaDomainRepositoryAdapter<C
     }
 
     @Override
+    public List<ClassSchedule> findWithOpenAttendanceEndingBetween(LocalDateTime from, LocalDateTime to) {
+        return this.<List<ClassSchedule>>fromJpa(jpaRepository.findWithOpenAttendanceEndingBetween(from, to));
+    }
+
+    @Override
     public int incrementBookedCountIfCapacityAvailable(UUID id, int capacity) {
         return jpaRepository.incrementBookedCountIfCapacityAvailable(id, capacity);
     }

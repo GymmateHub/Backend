@@ -77,7 +77,7 @@ public class ClassReviewService {
   @Transactional(readOnly = true)
   public List<MemberBookingResponse> withReviews(UUID memberId, List<ClassBooking> bookings) {
     // Only these could have been attended, so nothing is read for the rest.
-    List<UUID> attended = bookings.stream().filter(ClassReviewService::attended).map(ClassBooking::getClassScheduleId).distinct().toList();
+    List<UUID> attended = bookings.stream().filter(ClassBooking::hasAttended).map(ClassBooking::getClassScheduleId).distinct().toList();
     Map<UUID, ClassSchedule> sessions = attended.isEmpty() ? Map.of() : scheduleRepository.findByIds(attended).stream()
         .collect(Collectors.toMap(ClassSchedule::getId, Function.identity()));
     Map<UUID, ClassReview> reviews = attended.isEmpty() ? Map.of() : reviewRepository.findByMemberId(memberId).stream()
@@ -138,12 +138,8 @@ public class ClassReviewService {
     reviewRepository.save(review);
   }
 
-  private static boolean attended(ClassBooking booking) {
-    return booking.isCheckedIn() && booking.getStatus() != BookingStatus.CANCELLED && booking.getStatus() != BookingStatus.NO_SHOW;
-  }
-
   private static boolean canReview(ClassBooking booking, ClassSchedule session, LocalDateTime now) {
-    return attended(booking) && (booking.getStatus() == BookingStatus.COMPLETED || !session.getEndTime().isAfter(now));
+    return booking.hasAttended() && (booking.getStatus() == BookingStatus.COMPLETED || !session.getEndTime().isAfter(now));
   }
 
   private ReviewCommentPage commentPage(List<ReviewComment> found) {

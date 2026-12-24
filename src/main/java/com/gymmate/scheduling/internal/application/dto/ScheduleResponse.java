@@ -21,6 +21,8 @@ public record ScheduleResponse(
     String status,
     // extra fields
     String cancellationReason,
+    // From then until the end, members can check in by scanning the session's code.
+    LocalDateTime checkInOpensAt,
     // For staff only: see withoutStaffNotes.
     String instructorNotes,
     String adminNotes
@@ -40,6 +42,7 @@ public record ScheduleResponse(
         s.getPriceOverride(),
         s.getStatus() == null ? null : s.getStatus().name(),
         s.getCancellationReason(),
+        s.checkInOpensAt(),
         s.getInstructorNotes(),
         s.getAdminNotes());
   }
@@ -47,6 +50,6 @@ public record ScheduleResponse(
   /** The same schedule without what staff write for each other, for members. */
   public ScheduleResponse withoutStaffNotes() {
     return new ScheduleResponse(id, gymId, classId, trainerId, areaId, startTime, endTime, capacityOverride, bookedCount,
-        priceOverride, status, cancellationReason, null, null);
+        priceOverride, status, cancellationReason, checkInOpensAt, null, null);
   }
 }
